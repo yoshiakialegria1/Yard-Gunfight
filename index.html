@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Container Yard Gunfight</title>
-<meta name="claude:search" content="A first-person shooter played in the browser with mouse and keyboard. You pick a mode (gun game, free-for-all or team fight) and one of six maps, start with a pistol, and every kill swaps your gun for the next one in a ladder of sixteen; a kill with the last gun wins. You can sprint, slide, crouch, dash and double jump. 3D arenas with grunt, runner and heavy bots that path-find, dodge and retreat, a knife as a second weapon, a scoreboard on Tab, synthesised sound effects and a looping western-style music track, a health bar, ammo counter and weapon ladder. Also known as gun game or arms race mode.">
+<title>Yard Gunfight</title>
+<meta name="claude:search" content="A first-person shooter played in the browser with mouse and keyboard. You pick a mode (gun game, free-for-all or team fight) and one of seven maps, or open a multiplayer room that friends join with a code; you start with a pistol, and every kill swaps your gun for the next one in a ladder of sixteen; a kill with the last gun wins. You can sprint, slide, crouch, dash and double jump. 3D arenas with grunt, runner and heavy bots that path-find, dodge and retreat, a knife as a second weapon, a scoreboard on Tab, synthesised sound effects and a looping western-style music track, a health bar, ammo counter and weapon ladder. Also known as gun game or arms race mode.">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 
@@ -21,26 +21,131 @@
   <div class="box" id="health"><div class="lbl">Health</div><div id="hpnum">100</div><div id="hpbar"><div id="hpfill"></div></div><div id="dashrow"><span class="lbl">Dash</span><div id="dashbar"><div id="dashfill"></div></div></div></div>
   <div class="box" id="gun"><div class="lbl">Weapon</div><div id="gname">Pistol</div><div id="ammo">12 <small>/ 12</small></div><div id="slots"><span id="slot1" class="on">1 Gun</span><span id="slot2">2 Knife</span></div></div>
 </div>
-<div id="overlay">
+<div id="overlay" class="home">
   <div id="card">
-    <h1 id="otitle">Container Yard Gunfight</h1>
-    <p id="otext">You start with a pistol. Every kill swaps your gun for the next one. Pick a mode and a map.</p>
-    <div id="oboard" style="display:none"><div class="lbl" id="ohead"></div><table id="otable"></table></div>
-    <div id="modes" role="group" aria-label="Choose a game mode"></div>
-    <div id="maps" role="group" aria-label="Choose a map"></div>
-    <button id="go" type="button">Start fight</button>
-    <dl id="keys">
-      <dt>Mouse</dt><dd>Aim. Left button fires, right button zooms.</dd>
-      <dt>W A S D</dt><dd>Move. Hold Shift to sprint.</dd>
-      <dt>Space</dt><dd>Jump. Press again in the air for a double jump.</dd>
-      <dt>C</dt><dd>Crouch. Press while sprinting to slide.</dd>
-      <dt>Q</dt><dd>Dash in the direction you are moving.</dd>
-      <dt>1 / 2</dt><dd>Gun or knife. The mouse wheel also swaps. A stab from behind kills outright.</dd>
-      <dt>Tab</dt><dd>Hold to see the scoreboard.</dd>
-      <dt>R</dt><dd>Reload. Esc pauses.</dd>
-      <dt>M / N</dt><dd>M turns the music on or off. N mutes everything. <span id="snd"></span></dd>
-    </dl>
-    <p id="note">Needs a mouse and keyboard. If the mouse does not lock to the game, the arrow keys also turn you.</p>
+
+    <!-- landing page -->
+    <section class="screen" id="scr-home">
+      <p class="kicker">First-person arena shooter · plays in your browser</p>
+      <h1>Yard Gunfight</h1>
+      <p class="lead">Start with a pistol and earn the next gun with every kill. Fight bots on your own, or open a room and take on your friends.</p>
+      <div class="actions">
+        <button class="btn primary" id="btn-solo" type="button">Play solo</button>
+        <button class="btn" id="btn-mp" type="button">Multiplayer</button>
+        <button class="btn ghost" id="btn-how" type="button">How to play</button>
+      </div>
+      <ul class="facts">
+        <li><b id="f-guns">16</b> guns</li>
+        <li><b id="f-maps">7</b> maps</li>
+        <li><b id="f-modes">3</b> game modes</li>
+        <li><b>8</b> players a room</li>
+      </ul>
+      <p id="homemsg" role="status"></p>
+    </section>
+
+    <!-- controls -->
+    <section class="screen" id="scr-how" hidden>
+      <h1>How to play</h1>
+      <dl id="keys">
+        <dt>Mouse</dt><dd>Aim. Left button fires, right button zooms.</dd>
+        <dt>W A S D</dt><dd>Move. Hold Shift to sprint.</dd>
+        <dt>Space</dt><dd>Jump. Press again in the air for a double jump.</dd>
+        <dt>C</dt><dd>Crouch. Press while sprinting to slide.</dd>
+        <dt>Q</dt><dd>Dash in the direction you are moving.</dd>
+        <dt>1 / 2</dt><dd>Gun or knife. The mouse wheel also swaps. A stab from behind kills outright.</dd>
+        <dt>Tab</dt><dd>Hold to see the scoreboard.</dd>
+        <dt>R</dt><dd>Reload. Esc opens the pause menu.</dd>
+        <dt>M / N</dt><dd>M turns the music on or off. N mutes everything. <span id="snd"></span></dd>
+      </dl>
+      <p id="note">Needs a mouse and keyboard. If the mouse does not lock to the game, the arrow keys also turn you.</p>
+      <div class="actions"><button class="btn" id="btn-how-back" type="button">Back</button></div>
+    </section>
+
+    <!-- step 1: game mode -->
+    <section class="screen" id="scr-mode" hidden>
+      <p class="kicker" id="modestep">Step 1 of 2</p>
+      <h1>Choose a game mode</h1>
+      <div id="modes" role="group" aria-label="Choose a game mode"></div>
+      <div class="actions">
+        <button class="btn" id="btn-mode-back" type="button">Back</button>
+        <button class="btn primary" id="btn-mode-next" type="button">Next: choose a map</button>
+      </div>
+    </section>
+
+    <!-- step 2: map -->
+    <section class="screen" id="scr-map" hidden>
+      <p class="kicker" id="mapstep">Step 2 of 2</p>
+      <h1>Choose a map</h1>
+      <p>The view behind this menu shows the map you pick.</p>
+      <div id="maps" role="group" aria-label="Choose a map"></div>
+      <div class="actions">
+        <button class="btn" id="btn-map-back" type="button">Back</button>
+        <button class="btn primary" id="btn-map-go" type="button">Start fight</button>
+      </div>
+    </section>
+
+    <!-- multiplayer: host or join -->
+    <section class="screen" id="scr-mp" hidden>
+      <h1>Multiplayer</h1>
+      <p>One player opens a room and shares its code. Everyone else types the code to join. Up to 8 players, no bots.</p>
+      <label class="field" for="pname">Your name</label>
+      <input id="pname" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Player">
+      <div class="split">
+        <div class="pane">
+          <h2>Open a room</h2>
+          <p>You choose the mode and the map, then start the match.</p>
+          <button class="btn primary" id="btn-host" type="button">Open a room</button>
+        </div>
+        <div class="pane">
+          <h2>Join a room</h2>
+          <label class="field" for="pcode">Room code</label>
+          <input id="pcode" type="text" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE">
+          <button class="btn primary" id="btn-join" type="button">Join</button>
+        </div>
+      </div>
+      <p id="mpmsg" role="status"></p>
+      <div class="actions"><button class="btn" id="btn-mp-back" type="button">Back</button></div>
+    </section>
+
+    <!-- multiplayer: lobby -->
+    <section class="screen" id="scr-lobby" hidden>
+      <p class="kicker">Room code</p>
+      <div id="coderow"><h1 id="lcode"></h1><button class="btn small" id="btn-copy" type="button">Copy</button></div>
+      <p id="lhint">Friends join from Multiplayer with this code.</p>
+      <div class="lbl" id="lcount">Players</div>
+      <ul id="lplayers"></ul>
+      <div class="setrow"><span class="lbl">Mode</span><strong id="lmode"></strong><button class="btn small" id="btn-lmode" type="button">Change</button></div>
+      <div class="setrow"><span class="lbl">Map</span><strong id="lmap"></strong><button class="btn small" id="btn-lmap" type="button">Change</button></div>
+      <p id="lmsg" role="status"></p>
+      <div class="actions">
+        <button class="btn" id="btn-leave" type="button">Leave room</button>
+        <button class="btn primary" id="btn-start" type="button">Start match</button>
+      </div>
+    </section>
+
+    <!-- pause -->
+    <section class="screen" id="scr-pause" hidden>
+      <h1>Paused</h1>
+      <p id="ptext"></p>
+      <div class="oboard"><div class="lbl ohead" id="phead"></div><table class="otable" id="ptable"></table></div>
+      <div class="actions">
+        <button class="btn" id="btn-quit" type="button">Main menu</button>
+        <button class="btn primary" id="btn-resume" type="button">Resume</button>
+      </div>
+    </section>
+
+    <!-- match over -->
+    <section class="screen" id="scr-end" hidden>
+      <h1 id="etitle"></h1>
+      <p id="etext"></p>
+      <div class="oboard"><div class="lbl ohead" id="ehead"></div><table class="otable" id="etable"></table></div>
+      <div class="actions">
+        <button class="btn" id="btn-end-menu" type="button">Main menu</button>
+        <button class="btn" id="btn-change" type="button">Change mode or map</button>
+        <button class="btn primary" id="btn-again" type="button">Play again</button>
+      </div>
+    </section>
+
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -52,6 +157,7 @@
 <script src="bots.js"></script>
 <script src="hud.js"></script>
 <script src="combat.js"></script>
+<script src="net.js"></script>
 <script src="game.js"></script>
 <script src="loop.js"></script>
 

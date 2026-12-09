@@ -80,9 +80,10 @@ function spawnEnemy(e){
   scene.add(e.g);
 }
 function placeEnemies(){
-  const n=MAPS[mapIndex].count, allies=mode==='team'?Math.floor((n-1)/2):0;
+  const n=net.on?0:MAPS[mapIndex].count, allies=mode==='team'?Math.floor((n-1)/2):0;
   let given=0;teamScore[0]=teamScore[1]=0;
   enemies.forEach((e,i)=>{
+    if(e.remote)return;
     scene.remove(e.g);e.alive=false;e.dying=0;e.active=i<n;e.kills=0;e.deaths=0;e.name=NAMES[i];
     if(e.c0===undefined){
       e.c0=e.mats[0].color.getHex();e.c2=e.mats[2].color.getHex();

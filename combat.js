@@ -15,6 +15,10 @@ function killBot(e,by,head){
 }
 function hurtEnemy(e,amount,head){   // the player hits a bot
   if(!e.alive)return;
+  if(e.remote){   // another player: they take the damage on their own screen
+    e.flashT=.08;hitMark(head);blip(head?1500:900,.05,.05);if(head)sfx.ding();
+    netSend({t:'hit',to:e.netId,dmg:Math.round(amount)});return;
+  }
   e.hp-=amount;e.flashT=.08;e.strafe=-e.strafe;e.strafeT=.6;e.seen=Math.max(e.seen,.5);
   if(state==='play'){e.tgt=player;e.pickT=1.5;}
   hitMark(head);blip(head?1500:900,.05,.05);if(head)sfx.ding();
@@ -47,6 +51,7 @@ function credit(by,head){
 }
 function explode(p,g){
   puff(p,0xffb347,2.6,.35);puff(p,0xfff1c2,1.3,.2);sfx.boom();
+  if(net.on)netSend({t:'boom',p:[p.x,p.y,p.z]});
   for(const e of enemies){if(!e.alive||!hostile(player,e))continue;
     const d=Math.hypot(e.g.position.x-p.x,e.g.position.z-p.z,1.2-p.y);
     if(d<6)hurtEnemy(e,g.dmg*(1-d/6.5),false);
@@ -90,10 +95,12 @@ function fire(follow){
           else{end=h.point;puff(end,0x9fefff,.2,.2);break;}
         }
         tracer(from,end,0x7fe9ff,.35);
+        if(net.on)netSend({t:'shot',a:from.toArray(),b:end.toArray()});
         continue;
       }
       const end=hits.length?hits[0].point:origin.clone().addScaledVector(dir,120);
       tracer(from,end,g.gold?0xffd24a:0xfff3c4);
+      if(net.on&&i===0)netSend({t:'shot',a:from.toArray(),b:end.toArray()});
       if(hits.length){
         const u=hits[0].object.userData;
         if(u&&u.e){hurtEnemy(u.e,g.dmg*(u.head?2:1),u.head);if(state==='won')return;}
@@ -128,7 +135,7 @@ function knifeAttack(){
     const back=Math.sin(best.g.rotation.y)*dir.x+Math.cos(best.g.rotation.y)*dir.z>.3;
     sfx.stab();tmpB.set(best.g.position.x,1.2*best.s,best.g.position.z);puff(tmpB,0xffe9c0,.18,.12);
     hurtEnemy(best,back?999:90,false);
-    if(back&&state==='play')feed('Backstab. New gun: <span>'+GUNS[player.level].name+'</span>');
+    if(back&&state==='play'&&!best.remote)feed('Backstab. New gun: <span>'+GUNS[player.level].name+'</span>');
   }else{
     ray.set(origin,dir);ray.far=2.2;const h=ray.intersectObjects(solids,false);
     if(h.length){puff(h[0].point,0xfff1c2,.07,.1);tone('square',2400,1800,.04,.05);}
@@ -145,7 +152,8 @@ function hurtPlayer(d,by){
   if(player.hp<=0){
     player.hp=0;player.deaths++;state='dead';respawnAt=time+2.5;trigger=false;
     feed((by&&by.name?by.name+' got you. ':'You went down. ')+'<span>Back in 2 seconds</span>');
-    if(by)credit(by,false);
+    if(net.on)netSend({t:'died',by:by&&by.netId||null});
+    else if(by)credit(by,false);
   }
   hud();
 }
