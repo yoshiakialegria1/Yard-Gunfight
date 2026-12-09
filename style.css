@@ -173,7 +173,11 @@ body.inmenu #hud{display:none}
 #card{max-width:640px}
 #scr-map p,#scr-mp>p,#scr-lobby p{font-size:15px}
 #maps{grid-template-columns:repeat(4,1fr)}
-.map .sw{display:block;height:34px;margin:-10px -12px 6px;border-bottom:1px solid var(--line)}
+.map .sw{display:block;width:calc(100% + 24px);aspect-ratio:16/9;object-fit:cover;margin:-10px -12px 8px;border:0;border-bottom:1px solid var(--line);transition:filter .15s}
+.map:not([aria-pressed="true"]) .sw{filter:saturate(.75) brightness(.82)}
+.map:hover .sw{filter:none}
+#overlay.map #card{max-width:980px}
+#scr-map .map strong{font-size:16px}
 @media (max-width:640px){#maps{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:520px){#modes,#maps{grid-template-columns:1fr}}
 

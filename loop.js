@@ -2,7 +2,7 @@
 /* Per-frame updates: player movement, bot brains, projectiles, camera. */
 
 /* ---------- loop ---------- */
-let moving=false,bob=0,last=performance.now(),menuA=.6;
+let moving=false,bob=0,last=performance.now(),menuA=.6,slowT=0,slowN=0;
 function moveDir(){
   const f=(keys.KeyW?1:0)-(keys.KeyS?1:0), r=(keys.KeyD?1:0)-(keys.KeyA?1:0);
   if(!f&&!r)return null;
@@ -164,6 +164,10 @@ function updateFx(dt){
 function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(sun.castShadow&&state==='play'&&slowN<150){   // slow computer: drop the shadows and keep the frame rate
+    slowT+=dt;slowN++;
+    if(slowN===150&&slowT/150>.03){sun.castShadow=false;feed('Shadows off <span>for speed</span>');}
+  }
   if(state==='play'||state==='dead'){
     time+=dt;
     if(state==='play')updatePlayer(dt);
@@ -181,7 +185,7 @@ function frame(now){
   const sliding=player.slideT>0&&state==='play';
   if(state==='menu'){   // menus: a slow fly-around of the chosen map
     if(!reduced)menuA+=dt*.1;
-    camera.position.set(Math.sin(menuA)*25,13,Math.cos(menuA)*25);camera.lookAt(0,1.5,0);
+    const cy=MAPS[mapIndex].camY||13;camera.position.set(Math.sin(menuA)*25,cy,Math.cos(menuA)*25);camera.lookAt(0,cy>10?1.5:2.5,0);
   }else{
     camera.position.set(player.pos.x,player.pos.y+(state==='dead'?.5:player.eyeH)+bobY,player.pos.z);
     camera.rotation.set(player.pitch,player.yaw,state==='dead'?.5:sliding&&!reduced?.06:0);

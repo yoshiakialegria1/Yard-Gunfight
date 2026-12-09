@@ -22,7 +22,7 @@ let uiScreen='home', playFlow='solo';   // flow: 'solo', 'host' or 'join'
 function show(name){
   uiScreen=name;
   document.querySelectorAll('.screen').forEach(el=>{el.hidden=el.id!=='scr-'+name;});
-  $('overlay').hidden=false;$('overlay').className=name==='home'?'home':'';
+  $('overlay').hidden=false;$('overlay').className=name;
   $('card').scrollTop=0;showBoard(false);
   document.body.classList.toggle('inmenu',state==='menu');
 }
@@ -30,6 +30,25 @@ function hideMenu(){$('overlay').hidden=true;document.body.classList.remove('inm
 $('f-guns').textContent=GUNS.length;$('f-maps').textContent=MAPS.length;$('f-modes').textContent=MODES.length;
 
 /* mode and map pickers, each on its own screen */
+/* a photo of every map for the chooser: build each one, point a camera at it, keep the picture */
+function mapPhotos(){
+  const cv=document.createElement('canvas');cv.width=480;cv.height=270;const g=cv.getContext('2d');
+  const was=vm.visible;vm.visible=false;
+  MAPS.forEach((M,i)=>{
+    try{
+      loadMap(i);
+      scene.fog.near*=1.5;scene.fog.far*=1.6;
+      camera.fov=58;camera.aspect=16/9;camera.updateProjectionMatrix();
+      if(M.cam)camera.position.set(...M.cam);else camera.position.set(22,M.camY?M.camY:9.5,25);camera.lookAt(0,M.camY?1:2.5,0);
+      renderer.render(scene,camera);
+      const W=canvas.width,H=canvas.height,sw=Math.min(W,H*16/9),sh=sw*9/16;
+      g.drawImage(canvas,(W-sw)/2,(H-sh)/2,sw,sh,0,0,480,270);
+      M.photo=cv.toDataURL('image/jpeg',.82);
+    }catch(e){M.photo='';}
+  });
+  vm.visible=was;camera.fov=75;resize();
+}
+mapPhotos();
 const hex=n=>'#'+n.toString(16).padStart(6,'0');
 const mapsEl=$('maps'), modesEl=$('modes');
 MODES.forEach(M=>{
@@ -40,8 +59,9 @@ MODES.forEach(M=>{
 });
 MAPS.forEach((M,i)=>{
   const b=document.createElement('button');b.type='button';b.className='map';b.id='map'+i;
-  b.innerHTML='<i class="sw"></i><strong></strong><span></span><em></em>';
+  b.innerHTML='<img class="sw" alt=""><strong></strong><span></span><em></em>';
   b.children[0].style.background='linear-gradient('+hex(M.sky)+' 0 58%,'+M.floor+' 58%)';
+  if(M.photo)b.children[0].src=M.photo;
   b.children[1].textContent=M.name;b.children[2].textContent=M.desc;b.children[3].textContent=M.count+' bots';
   b.addEventListener('click',()=>selectMap(i));mapsEl.appendChild(b);
 });
