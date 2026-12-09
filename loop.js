@@ -2,7 +2,7 @@
 /* Per-frame updates: player movement, bot brains, projectiles, camera. */
 
 /* ---------- loop ---------- */
-let moving=false,bob=0,last=performance.now();
+let moving=false,bob=0,last=performance.now(),menuA=.6;
 function moveDir(){
   const f=(keys.KeyW?1:0)-(keys.KeyS?1:0), r=(keys.KeyD?1:0)-(keys.KeyA?1:0);
   if(!f&&!r)return null;
@@ -70,6 +70,7 @@ function updateEnemies(dt){
   camera.getWorldDirection(tmpD);
   const evade=player.slideT>0||player.dashT>0;
   for(const e of enemies){
+    if(e.remote){netAnim(e,dt);continue;}
     if(!e.alive){
       if(e.dying>0){e.dying-=dt;e.g.rotation.x=-(1-Math.max(0,e.dying)/.5)*1.5;if(e.dying<=0)scene.remove(e.g);}
       else if(e.active&&time>=e.respawn&&state!=='won')spawnEnemy(e);
@@ -178,8 +179,13 @@ function frame(now){
   const g=GUNS[player.level];
   const bobY=reduced||player.slideT>0?0:Math.sin(bob)*.035*(moving?1:0);
   const sliding=player.slideT>0&&state==='play';
-  camera.position.set(player.pos.x,player.pos.y+(state==='dead'?.5:player.eyeH)+bobY,player.pos.z);
-  camera.rotation.set(player.pitch,player.yaw,state==='dead'?.5:sliding&&!reduced?.06:0);
+  if(state==='menu'){   // menus: a slow fly-around of the chosen map
+    if(!reduced)menuA+=dt*.1;
+    camera.position.set(Math.sin(menuA)*25,13,Math.cos(menuA)*25);camera.lookAt(0,1.5,0);
+  }else{
+    camera.position.set(player.pos.x,player.pos.y+(state==='dead'?.5:player.eyeH)+bobY,player.pos.z);
+    camera.rotation.set(player.pitch,player.yaw,state==='dead'?.5:sliding&&!reduced?.06:0);
+  }
   $('dashfill').style.width=(1-Math.max(0,player.dashCd)/2.5)*100+'%';
   const fovT=(zooming&&!player.knife&&state==='play'?g.zoom:75)+((sliding||player.dashT>0)&&!reduced?8:0);
   if(Math.abs(camera.fov-fovT)>.1){camera.fov+=(fovT-camera.fov)*Math.min(1,dt*14);camera.updateProjectionMatrix();}
@@ -193,36 +199,12 @@ function frame(now){
                   VM_REST.z+vmKick*.09);
   vm.rotation.set(vmKick*.18-rl*.9-vmSwap*.8,0,rl*.3);
   if(player.knife){vm.rotation.x+=-.15-vmSwing*.7;vm.rotation.y+=.5-vmSwing*1.7;vm.rotation.z+=.35;vm.position.x-=vmSwing*.24;}
-  vm.visible=state!=='dead'&&(player.knife||!(zooming&&g.zoom<30));
+  vm.visible=state!=='dead'&&state!=='menu'&&(player.knife||!(zooming&&g.zoom<30));
   $('cross').style.opacity=state==='play'?1:0;
   renderer.render(scene,camera);
-}
-const mapsEl=$('maps');
-MAPS.forEach((M,i)=>{
-  const b=document.createElement('button');b.type='button';b.className='map';b.id='map'+i;
-  b.innerHTML='<strong></strong><span></span><em></em>';
-  b.children[0].textContent=M.name;b.children[1].textContent=M.desc;b.children[2].textContent=M.count+' bots';
-  b.addEventListener('click',()=>selectMap(i));mapsEl.appendChild(b);
-});
-const modesEl=$('modes');
-MODES.forEach(M=>{
-  const b=document.createElement('button');b.type='button';b.className='map';b.id='mode-'+M.id;
-  b.innerHTML='<strong></strong><span></span>';b.children[0].textContent=M.name;b.children[1].textContent=M.desc;
-  b.setAttribute('aria-pressed',M.id===mode?'true':'false');
-  b.addEventListener('click',()=>selectMode(M.id));modesEl.appendChild(b);
-});
-function selectMode(id){
-  if(state!=='menu'&&state!=='won')return;
-  mode=id;player.kills=0;placeEnemies();hud();sfx.ui();
-  MODES.forEach(M=>$('mode-'+M.id).setAttribute('aria-pressed',M.id===id?'true':'false'));
-}
-function selectMap(i){
-  if(state!=='menu'&&state!=='won')return;
-  loadMap(i);player.pos.set(0,0,0);placeEnemies();hud();sfx.ui();
-  [...mapsEl.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i?'true':'false'));
 }
 equip(0);
 selectMap(0);
 soundNote();
-player.yaw=.6;
+show('home');
 requestAnimationFrame(frame);

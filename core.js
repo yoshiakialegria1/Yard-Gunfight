@@ -2,7 +2,7 @@
 /* Shared helpers and player state. Loaded first. */
 
 const $=id=>document.getElementById(id);
-if(!window.THREE){$('otext').textContent='The 3D library did not load. Check your connection and reload the page.';$('go').hidden=true;}
+if(!window.THREE){$('homemsg').textContent='The 3D library did not load. Check your connection and reload the page.';}
 
 /* ---------- state ---------- */
 const player={pos:new THREE.Vector3(0,0,0),vy:0,yaw:0,pitch:0,hp:100,lastHurt:-99,level:0,ammo:12,reloading:0,cool:0,deaths:0,kills:0};

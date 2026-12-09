@@ -51,6 +51,95 @@ function scatter(n,gen,pad){
 function lamp(x,y,z,color,power){
   const l=new THREE.PointLight(color,power,26,1.6);l.position.set(x,y,z);scene.add(l);mapObjs.push(l);
 }
+
+/* decoration: things you can see but that do not block bullets or movement */
+function deco(m){scene.add(m);mapObjs.push(m);return m;}
+function decoBox(x,y,z,w,h,d,color,glow){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.85,emissive:glow||0}));
+  m.position.set(x,y,z);return deco(m);
+}
+function roof(x,z,w,d,base,h,color){   // pitched roof: a four-sided cone stretched over the walls
+  const geo=new THREE.ConeGeometry(Math.SQRT1_2,1,4);geo.rotateY(Math.PI/4);
+  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:.9,flatShading:true}));
+  m.scale.set(w+.9,h,d+.9);m.position.set(x,base+h/2,z);return deco(m);
+}
+function addRound(x,z,r,h,color){      // a solid cylinder: blocks bullets, collides as a square
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,14),new THREE.MeshStandardMaterial({color,roughness:.9}));
+  m.position.set(x,h/2,z);scene.add(m);solids.push(m);mapObjs.push(m);
+  boxes.push({x0:x-r*.85,x1:x+r*.85,z0:z-r*.85,z1:z+r*.85});return m;
+}
+function house(x,z,w,d,h,wall,tile,side){ // side: +1 puts the door on the +z wall, -1 on the -z wall
+  addBox(x,z,w,d,h,wall);roof(x,z,w,d,h,h*.55,tile);
+  const f=z+side*(d/2+.04);
+  decoBox(x,1.05,f,1.1,2.1,.1,0x4a3320);decoBox(x+.35,1.05,f+side*.05,.1,.1,.06,0xd9b24a);        // door and knob
+  for(const k of [-1,1]){
+    decoBox(x+k*w*.3,1.85,f,1,.95,.1,0x9fc4d8,0x1a2a33);                                          // window
+    decoBox(x+k*w*.3,1.3,f+side*.08,1.2,.12,.22,0x6b4a2e);                                        // sill
+    decoBox(x+k*w*.3,1.47,f+side*.12,.9,.2,.16,k>0?0xd9577a:0xe8c03a);                            // flower box
+  }
+  decoBox(x+w*.28,h+h*.3,z,.6,h*.5,.6,0x7a5a4a);                                                  // chimney
+}
+function tree(x,z,round){
+  addBox(x,z,.5,.5,2.6,0x5a4028);
+  const leaf=new THREE.MeshStandardMaterial({color:round?0x4f8a3a:0x2f6a3a,roughness:1,flatShading:true});
+  if(round){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(1.9,1),leaf);m.position.set(x,4,z);m.scale.y=.85;deco(m);}
+  else for(const [y,r,hh] of [[3.4,1.8,2.8],[4.9,1.35,2.4],[6.2,.9,2]]){
+    const m=new THREE.Mesh(new THREE.ConeGeometry(r,hh,7),leaf.clone());m.position.set(x,y,z);deco(m);
+  }
+}
+function fence(x0,z0,x1,z1){            // axis-aligned rail fence: stops movement, lets bullets through
+  const along=Math.abs(x1-x0)>Math.abs(z1-z0), len=along?Math.abs(x1-x0):Math.abs(z1-z0);
+  const cx=(x0+x1)/2, cz=(z0+z1)/2;
+  boxes.push({x0:Math.min(x0,x1)-.1,x1:Math.max(x0,x1)+.1,z0:Math.min(z0,z1)-.1,z1:Math.max(z0,z1)+.1});
+  for(const y of [.45,.9])decoBox(cx,y,cz,along?len:.08,.12,along?.08:len,0x8a6a45);
+  const n=Math.max(1,Math.round(len/2));
+  for(let i=0;i<=n;i++)decoBox(x0+(x1-x0)*i/n,.55,z0+(z1-z0)*i/n,.16,1.1,.16,0x6f5435);
+}
+function haystack(x,z){
+  addRound(x,z,1,1.2,0xd9b84a);
+  const m=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshStandardMaterial({color:0xe2c45a,roughness:1}));
+  m.position.set(x,1.2,z);m.scale.y=.6;deco(m);
+}
+function stall(x,z,color){
+  addBox(x,z,2.6,1,1,0x8a6a45);
+  for(const i of [-1,1])for(const j of [-1,1])decoBox(x+i*1.35,1.25,z+j*.9,.12,2.5,.12,0x5a4028);
+  const a=decoBox(x,2.55,z,3.1,.1,2.2,color);a.rotation.x=.12;
+  for(const i of [-1,0,1])decoBox(x+i*.75,1.12,z,.5,.24,.5,[0xc4322a,0xe8a03a,0x6a9a3a][i+1]);     // goods on the counter
+}
+function buildVillage(){
+  seed=5150;
+  // dirt roads through the square, a pond and a crop field
+  decoBox(0,.02,0,HALF*2,.04,5,0x8f7a52);decoBox(0,.021,0,5,.04,HALF*2,0x8f7a52);
+  const sq=new THREE.Mesh(new THREE.CylinderGeometry(6.5,6.5,.05,24),new THREE.MeshStandardMaterial({color:0x857150,roughness:1}));sq.position.y=.03;deco(sq);
+  const pond=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.4,.06,22),new THREE.MeshStandardMaterial({color:0x3f7fa8,roughness:.25,emissive:0x0a2233}));pond.position.set(-8,.03,-22);pond.scale.z=.75;deco(pond);
+  for(let i=0;i<7;i++){decoBox(22,.12,-27+i*1.8,12,.24,.6,0x6a4a30);for(let k=0;k<8;k++)decoBox(16.8+k*1.5,.42,-27+i*1.8,.5,.5,.5,0x4f9a3a);}
+  // the well in the middle of the square
+  addRound(0,0,1.1,.9,0x9a9a92);
+  decoBox(-1,1.55,0,.14,1.4,.14,0x5a4028);decoBox(1,1.55,0,.14,1.4,.14,0x5a4028);decoBox(0,2.2,0,2.2,.1,.1,0x5a4028);
+  roof(0,0,2,1.6,2.25,.9,0x8a3a2e);
+  // cottages, a church with a tower, and a red barn
+  house(-10,-9,6,5,3.2,0xe6dcc6,0x9a4a34,1);house(10,-9,6,5,3.4,0xd9c9a8,0x6a4a3a,1);
+  house(-10,9,6,5,3.2,0xcfd8c0,0x8a3a2e,-1);house(10,10,7,5,3.6,0xe8d4b0,0x7a5a3a,-1);
+  house(22,-8,5,6,3.2,0xdccbb8,0x9a4a34,1);house(-23,8,6,6,3.4,0xe6dcc6,0x6a4a3a,-1);
+  house(21,22,7,6,3.4,0xd6dde0,0x8a3a2e,-1);house(9,-24,6,5,3.2,0xe8d4b0,0x9a4a34,1);
+  addBox(-20,-21,9,11,6,0xd8d2c2);roof(-20,-21,9,11,6,3.4,0x4a4f58);
+  addBox(-20,-13.8,3.4,3.4,10,0xd8d2c2);roof(-20,-13.8,3.4,3.4,10,4.5,0x4a4f58);
+  decoBox(-20,1.3,-12.05,1.4,2.6,.1,0x4a3320);decoBox(-20,7.5,-12.05,.9,1.4,.1,0x9fc4d8,0x1a2a33);
+  addBox(-20,22,9,7,4.5,0x8a3a2e);roof(-20,22,9,7,4.5,2.6,0x3a3230);
+  decoBox(-20,1.5,18.45,3,3,.1,0x6a2a22);decoBox(-20,1.5,18.4,3.2,.14,.12,0xe6dcc6);decoBox(-20,3.05,18.4,3.2,.14,.12,0xe6dcc6);
+  // market, cart, hay, fences and trees
+  stall(-4.6,-4.4,0xc4322a);stall(4.6,4.4,0x2f6f9a);
+  addBox(5,-4.6,2.4,1.3,1.1,0x7a5a3a);
+  for(const k of [-1,1]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.12,12),new THREE.MeshStandardMaterial({color:0x3a2a1c}));w.rotation.x=Math.PI/2;w.position.set(5+k*.8,.6,-3.9);deco(w);}
+  haystack(-12.5,27);haystack(-12.5,21);haystack(-27,15);haystack(27,-3);
+  fence(-10,18,-10,30);fence(-28,16.5,-16,16.5);
+  fence(15,-29,15,-19);fence(17.5,-15,29,-15);
+  fence(3.5,14,3.5,22);fence(-3.5,-14,-3.5,-19);
+  tree(27,27);tree(-28,-5,true);tree(16,-11,true);tree(-15,-3);tree(28,6,true);tree(5,27);
+  tree(-5,-28,true);tree(15,16);tree(-28,28,true);tree(29,14);tree(-29,-29);tree(-14,14,true);tree(3.5,-16);
+  scatter(9,()=>{const b=rnd()<.5,s=b?1+rnd()*.3:1.3+rnd()*.5;return {w:s,d:s,h:1.25,color:b?0x7a4a22:0x9a7a4a};},1.6);
+  for(let i=0;i<46;i++){const x=(rnd()*2-1)*29,z=(rnd()*2-1)*29;decoBox(x,.14,z,.22,.28,.22,[0xe8c03a,0xd9577a,0xf2efe4,0xa56ad0][i%4]);}
+}
 function buildYard(){
   seed=20261;
   const paint=[0x2f6f73,0xa5492c,0xd39b2a,0xd8d4c6,0x3a4d7a,0x7a2f2f];
@@ -84,10 +173,16 @@ function buildTown(){
   seed=4412;
   const planks=[0x8a6a45,0x9c5a3a,0x6f5a48,0xb08a58,0x7a4a3a];
   [-24,-12,0,12,24].forEach((x,i)=>{   // two rows of buildings either side of the main street
-    addBox(x,12.5,8.5,9,4+rnd()*2.6,planks[i%5]);
-    addBox(x,-12.5,8.5,9,4+rnd()*2.6,planks[(i+2)%5]);
+    const h1=4+rnd()*2.6;addBox(x,12.5,8.5,9,h1,planks[i%5]);
+    const h2=4+rnd()*2.6;addBox(x,-12.5,8.5,9,h2,planks[(i+2)%5]);
     addBox(x-3.4,7.4,.35,.35,3,0x4a3626);addBox(x+3.4,7.4,.35,.35,3,0x4a3626);       // porch posts
     addBox(x-3.4,-7.4,.35,.35,3,0x4a3626);addBox(x+3.4,-7.4,.35,.35,3,0x4a3626);
+    for(const [k,h] of [[1,h1],[-1,h2]]){                                             // porch roof, door, windows, sign
+      decoBox(x,3.1,k*7.6,8.5,.14,1.5,0x5a4030);
+      decoBox(x,1.05,k*7.96,1.2,2.1,.1,0x3a2a1c);
+      decoBox(x-2.4,1.8,k*7.96,1.1,1.1,.1,0xd9c08a,0x2a2010);decoBox(x+2.4,1.8,k*7.96,1.1,1.1,.1,0xd9c08a,0x2a2010);
+      decoBox(x,h-.75,k*7.94,5,.9,.12,0xe6dcc6);decoBox(x,h+.12,k*8,8.7,.24,.3,0x4a3626);
+    }
   });
   addBox(-27,24,3,3,7.5,0x5a4636);addBox(26,-25,5,3,3,0x6b4a2e);                       // water tower, wagon
   scatter(16,()=>{const b=rnd()<.5,s=b?1+rnd()*.4:1.8+rnd()*1.4;return {w:s,d:b?s:1.2+rnd(),h:b?1.25:rnd()<.5?1.25:2.7,color:b?0x7a4a22:0x9a7a4a};},1.5);
@@ -123,6 +218,7 @@ const MAPS=[
  {name:'Night Depot',desc:'Dark warehouse. Pillars, racks and tight lanes.',count:9,sky:0x0c121c,fog:[10,60],floor:'#2b3138',line:'rgba(120,200,255,.3)',hemi:[0x8ea3c4,0x1c2026,.6],sun:[0x9db8ff,.3],wall:0x2a3038,build:buildDepot},
  {name:'Desert Ruins',desc:'A maze of broken sandstone walls.',count:10,sky:0xe8c796,fog:[35,110],floor:'#b89868',line:'rgba(90,60,30,.3)',hemi:[0xfff1d6,0x8a6a40,1],sun:[0xffe0a8,.9],wall:0xa98a5e,build:buildRuins},
  {name:'Ghost Town',desc:'A main street, alleys and porches at sunset.',count:8,sky:0xe9a36c,fog:[30,100],floor:'#a8845a',line:'rgba(70,40,20,.28)',hemi:[0xffd9b0,0x70503a,.95],sun:[0xffb070,.9],wall:0x7a5a40,build:buildTown},
+ {name:'Green Village',desc:'Cottages, a market square, a barn and fenced fields.',count:8,sky:0xbfe0f2,fog:[40,120],floor:'#5d8a4a',line:'rgba(40,80,30,.16)',hemi:[0xeaf6ff,0x5a7a40,1],sun:[0xfff2c8,.95],wall:0x7d8a6a,build:buildVillage},
  {name:'Frozen Harbor',desc:'Ships and crates in thick, icy fog.',count:9,sky:0xdfe9f0,fog:[10,52],floor:'#c6d2d9',line:'rgba(60,110,150,.3)',hemi:[0xffffff,0x8fa3b0,1],sun:[0xe6f2ff,.6],wall:0x9aa8b2,build:buildHarbor},
  {name:'Neon Arena',desc:'A mirrored arena lit in pink and cyan.',count:10,sky:0x07060f,fog:[22,85],floor:'#15131f',line:'rgba(255,60,200,.45)',hemi:[0x8a7ad0,0x15101f,.55],sun:[0xb0a0ff,.3],wall:0x14121f,build:buildArena}
 ];

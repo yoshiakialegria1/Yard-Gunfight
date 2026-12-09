@@ -38,7 +38,7 @@ function hud(){
 let boardOn=false,boardT=0;
 function drawBoard(table){
   const rows=[{name:'You',k:player.kills,d:player.deaths,team:0,me:true,kind:'Gun '+(player.level+1)+' of '+GUNS.length}];
-  for(const e of enemies)if(e.active)rows.push({name:e.name,k:e.kills,d:e.deaths,team:e.team,kind:e.type[0].toUpperCase()+e.type.slice(1)});
+  for(const e of enemies)if(e.active)rows.push({name:e.name,k:e.kills,d:e.deaths,team:e.team,kind:e.remote?'Player':e.type[0].toUpperCase()+e.type.slice(1)});
   rows.sort((a,b)=>b.k-a.k||a.d-b.d);
   if(mode==='team')rows.sort((a,b)=>(a.team?1:0)-(b.team?1:0));
   table.textContent='';
