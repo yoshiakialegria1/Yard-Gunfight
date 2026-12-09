@@ -1,0 +1,139 @@
+'use strict';
+/* Bot models, game modes, teams and target selection. */
+
+/* ---------- enemies ---------- */
+const enemies=[];
+const TYPES={
+  grunt: {hp:100,speed:3.6,s:1,   dmg:[4,3],rate:[.9,.9], burst:3,acc:1,   near:7,far:16,push:0, flees:true},
+  runner:{hp:60, speed:6.0,s:.86, dmg:[3,2],rate:[.6,.6], burst:4,acc:.8,  near:3,far:9, push:.5,flees:true},
+  heavy: {hp:240,speed:2.4,s:1.28,dmg:[5,3],rate:[1.2,.8],burst:6,acc:1.05,near:6,far:20,push:0, flees:false}
+};
+const ORDER=['grunt','grunt','runner','grunt','heavy','runner','grunt','grunt','runner','heavy'];
+const uniforms=[0x4f6b3a,0x35607d,0x6a5a8a,0x3f6f66];
+function makeEnemy(i){
+  // chunky cartoon outlaw: big head and fists, barrel chest, short legs, bandana, boots
+  const type=ORDER[i%ORDER.length], T=TYPES[type];
+  const g=new THREE.Group();g.rotation.order='YXZ';g.scale.setScalar(T.s);
+  const std=(color,rough)=>new THREE.MeshStandardMaterial({color,roughness:rough||.75});
+  const vests=[0x4a63a8,0x3f7a6a,0x7a4f8a,0x8a6a3a], hairs=[0xe8641c,0x6b3d1e,0xd9b24a,0x2a2422];
+  const vest=std(type==='runner'?0xa33a2e:type==='heavy'?0x2f3138:vests[i%vests.length],.55);
+  const hair=std(type==='heavy'?0x2a2422:hairs[i%hairs.length]);
+  const scarf=std(type==='runner'?0x2f7a4a:type==='heavy'?0xd9a520:0xc4322a);
+  const skin=std(0xe9b48f), shirt=std(0xe6dcc6), pants=std(0x4d5f7d), leather=std(0x6b4226), dark=std(0x1c1d20,.5), white=std(0xf4f1e8), steel=std(0x8d939b,.4);
+  const hasHat=type==='heavy'||(type==='grunt'&&i%2===0), hasPack=type!=='runner';
+  const parts=[];
+  const add=(parent,geo,mat,x,y,z,head)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);if(head!==null){m.userData={e:null,head:!!head};parts.push(m);}return m;};
+  const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d), S=r=>new THREE.SphereGeometry(r,12,9), C=(rt,rb,h)=>new THREE.CylinderGeometry(rt,rb,h,12);
+  // short legs with big boots, swinging from the hip
+  const leg=x=>{const p=new THREE.Group();p.position.set(x,.62,0);g.add(p);
+    add(p,C(.17,.16,.36),pants,0,-.16,0,false);add(p,C(.2,.2,.1),leather,0,-.34,0,false);
+    add(p,B(.32,.3,.48),leather,0,-.47,.06,false);add(p,B(.34,.06,.52),dark,0,-.59,.07,false);return p;};
+  const legL=leg(-.22),legR=leg(.22);
+  add(g,C(.4,.36,.24),pants,0,.7,0,false).scale.z=.8;                // hips
+  add(g,C(.43,.43,.1),leather,0,.84,0,false).scale.z=.82;            // belt
+  add(g,B(.14,.12,.06),steel,0,.84,.36,null);                         // buckle
+  add(g,C(.5,.42,.62),vest,0,1.18,0,false).scale.z=.82;              // barrel chest in a vest
+  add(g,S(.5),vest,0,1.44,0,false).scale.set(1,.34,.8);              // rounded shoulders
+  add(g,B(.1,.5,.06),leather,-.26,1.2,.37,null).rotation.z=.25;      // strap
+  add(g,B(.1,.5,.06),leather,.26,1.2,.37,null).rotation.z=-.25;
+  add(g,C(.27,.27,.14),scarf,0,1.52,0,false);                         // bandana knot round the neck
+  const flap=add(g,new THREE.ConeGeometry(.3,.36,4),scarf,0,1.36,.3,false);flap.rotation.set(Math.PI+.25,Math.PI/4,0);flap.scale.z=.45;
+  // big head
+  add(g,S(.31),skin,0,1.8,0,true).scale.set(1.08,1,1);
+  add(g,S(.25),skin,0,1.68,.07,true).scale.set(1.15,.8,1);            // heavy jaw
+  add(g,S(.075),skin,0,1.78,.31,true);                                // nose
+  add(g,B(.24,.07,.04),white,0,1.64,.29,true);                        // grin
+  add(g,B(.06,.06,.04),dark,-.12,1.84,.28,true);add(g,B(.06,.06,.04),dark,.12,1.84,.28,true);
+  add(g,B(.16,.05,.06),hair,-.13,1.91,.27,true).rotation.z=-.3;       // angry brows
+  add(g,B(.16,.05,.06),hair,.13,1.91,.27,true).rotation.z=.3;
+  add(g,S(.09),skin,-.33,1.78,0,true);add(g,S(.09),skin,.33,1.78,0,true); // ears
+  add(g,S(.32),hair,0,1.92,-.05,true).scale.set(1.05,.75,1.05);       // hair
+  add(g,B(.1,.26,.14),hair,-.3,1.72,.08,true);add(g,B(.1,.26,.14),hair,.3,1.72,.08,true); // sideburns
+  if(hasHat){
+    const hat=std(type==='heavy'?0x1f1a17:0x8a5a34);
+    add(g,C(.56,.56,.05),hat,0,2.08,0,true).rotation.x=-.06;
+    add(g,C(.24,.3,.28),hat,0,2.24,0,true);
+    add(g,C(.31,.31,.07),scarf,0,2.14,0,true);
+  }else{
+    for(const [x,z,r] of [[-.12,.16,-.5],[.06,.2,-.7],[.2,.1,-.4],[0,0,-.1]]){const q=add(g,new THREE.ConeGeometry(.13,.34,6),hair,x,2.14,z,true);q.rotation.set(-r,0,-x);}
+  }
+  // thick arms, rolled sleeves, huge fists; both aim forward
+  const arm=(x,rx,ry)=>{const p=new THREE.Group();p.position.set(x,1.42,0);p.rotation.set(rx,ry,0);g.add(p);
+    add(p,S(.19),shirt,0,0,0,false);add(p,C(.16,.15,.26),shirt,0,-.16,0,false);
+    add(p,C(.13,.17,.34),skin,0,-.44,0,false);add(p,S(.19),skin,0,-.7,0,false);return p;};
+  arm(.56,-1.2,.38);arm(-.56,-1.3,-.7);
+  if(hasPack){add(g,S(.34),leather,0,1.2,-.42,false).scale.set(1.1,1,.8);add(g,B(.5,.1,.14),dark,0,1.44,-.4,null);}
+  // oversized revolver
+  const gun=new THREE.Group();gun.position.set(.16,1.2,.66);g.add(gun);
+  const gs=type==='heavy'?1.35:1;gun.scale.setScalar(gs);
+  add(gun,B(.1,.14,.3),steel,0,0,0,null);const br=add(gun,C(.045,.045,.42),steel,0,.03,.34,null);br.rotation.x=Math.PI/2;
+  const cy=add(gun,C(.09,.09,.16),vest,0,-.01,.02,null);cy.rotation.x=Math.PI/2;
+  add(gun,B(.08,.22,.1),leather,0,-.16,-.12,null).rotation.x=-.35;
+  const mats=[vest,hair,scarf,skin,shirt,pants,leather,dark,white,steel];
+  const e={g,parts,mats,type,T,s:T.s,hp:T.hp,alive:false,active:false,dying:0,respawn:0,fire:1,seen:0,strafe:1,strafeT:0,stuck:0,side:1,flashT:0,legL,legR,walk:Math.random()*6};
+  for(const m of parts)m.userData.e=e;
+  return e;
+}
+function spawnEnemy(e){
+  const s=freeSpot(20);e.g.position.set(s.x,0,s.z);e.g.rotation.x=0;e.hp=e.T.hp;e.alive=true;e.dying=0;e.seen=0;e.fire=1+Math.random();e.flee=false;e.fleeT=0;e.fleeCd=0;e.dodgeCd=0;e.burstLeft=e.T.burst;e.stuck=0;e.tgt=null;e.pickT=0;
+  for(const m of e.mats)m.emissive.setHex(0);
+  scene.add(e.g);
+}
+function placeEnemies(){
+  const n=MAPS[mapIndex].count, allies=mode==='team'?Math.floor((n-1)/2):0;
+  let given=0;teamScore[0]=teamScore[1]=0;
+  enemies.forEach((e,i)=>{
+    scene.remove(e.g);e.alive=false;e.dying=0;e.active=i<n;e.kills=0;e.deaths=0;e.name=NAMES[i];
+    if(e.c0===undefined){
+      e.c0=e.mats[0].color.getHex();e.c2=e.mats[2].color.getHex();
+      e.tag=new THREE.Mesh(new THREE.ConeGeometry(.16,.3,4),new THREE.MeshBasicMaterial({color:0x4aa3ff}));
+      e.tag.rotation.x=Math.PI;e.tag.position.y=2.85;e.g.add(e.tag);
+    }
+    if(mode==='team'){
+      const ally=i%2===1&&given<allies;if(ally)given++;
+      e.team=ally?0:1;
+      e.mats[0].color.setHex(ally?0x2f62d0:0xc0392b);e.mats[2].color.setHex(ally?0xa9d1ff:0xffd0b0);
+    }else{
+      e.team=mode==='ffa'?i+1:1;
+      e.mats[0].color.setHex(e.c0);e.mats[2].color.setHex(e.c2);
+    }
+    e.tag.visible=mode==='team'&&e.team===0;
+    if(e.active)spawnEnemy(e);
+  });
+}
+for(let i=0;i<10;i++)enemies.push(makeEnemy(i));
+
+const ray=new THREE.Raycaster();
+const tmpD=new THREE.Vector3(),tmpA=new THREE.Vector3(),tmpB=new THREE.Vector3(),tmpC=new THREE.Vector3();
+function eye(){return tmpC.set(player.pos.x,player.pos.y+player.eyeH,player.pos.z);}
+const MODES=[
+  {id:'gun', name:'Gun Game',    desc:'You against every bot. Get a kill with all 16 guns.'},
+  {id:'ffa', name:'Free-for-All',desc:'Everyone fights everyone. First to 15 kills wins.'},
+  {id:'team',name:'Team Fight',  desc:'Blue against red, with bots on your side. First team to 25.'}
+];
+const FFA_GOAL=15, TEAM_GOAL=25, NAMES=['Rusty','Dusty','Buck','Hank','Clem','Jeb','Mabel','Otis','Wade','Zeke'];
+let mode='gun';const teamScore=[0,0];
+function teamOf(t){return t===player?0:t.team;}
+function hostile(a,b){return teamOf(a)!==teamOf(b);}
+function posOf(t){return t===player?player.pos:t.g.position;}
+function isAliveT(t){return t===player?(state==='play'||(mode==='gun'&&state==='dead')):t.alive;}
+function aimPoint(t,out){return t===player?out.copy(eye()):out.set(t.g.position.x,1.6*t.s,t.g.position.z);}
+function canSee(e,t){
+  if(t===player&&state!=='play')return false;
+  tmpA.set(e.g.position.x,1.8*e.s,e.g.position.z);
+  aimPoint(t,tmpB).sub(tmpA);const d=tmpB.length();tmpB.normalize();
+  ray.set(tmpA,tmpB);ray.far=d;
+  return ray.intersectObjects(solids,false).length===0;
+}
+function pickTarget(e){
+  let best=null,bs=1e9;const p=e.g.position;
+  const consider=t=>{
+    if(t===e||!isAliveT(t)||!hostile(e,t))return;
+    const q=posOf(t);let d=Math.hypot(q.x-p.x,q.z-p.z);
+    if(d<45&&canSee(e,t))d*=.45;       // prefer someone they can already see
+    if(t===e.tgt)d*=.8;                // and don't switch targets on a whim
+    if(d<bs){bs=d;best=t;}
+  };
+  consider(player);for(const o of enemies)if(o.active)consider(o);
+  return best;
+}

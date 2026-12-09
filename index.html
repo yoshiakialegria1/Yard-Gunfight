@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Container Yard Gunfight</title>
+<meta name="claude:search" content="A first-person shooter played in the browser with mouse and keyboard. You pick a mode (gun game, free-for-all or team fight) and one of six maps, start with a pistol, and every kill swaps your gun for the next one in a ladder of sixteen; a kill with the last gun wins. You can sprint, slide, crouch, dash and double jump. 3D arenas with grunt, runner and heavy bots that path-find, dodge and retreat, a knife as a second weapon, a scoreboard on Tab, synthesised sound effects and a looping western-style music track, a health bar, ammo counter and weapon ladder. Also known as gun game or arms race mode.">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="hurt"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="hit"></div>
+  <div id="feed"></div>
+  <div id="board" hidden><div class="box"><div class="lbl" id="btitle"></div><table id="btable"></table></div></div>
+  <div class="box" id="ladder"><div class="lbl" id="ladlbl">Gun 1 of 9</div><div id="pips"></div></div>
+  <div class="box" id="health"><div class="lbl">Health</div><div id="hpnum">100</div><div id="hpbar"><div id="hpfill"></div></div><div id="dashrow"><span class="lbl">Dash</span><div id="dashbar"><div id="dashfill"></div></div></div></div>
+  <div class="box" id="gun"><div class="lbl">Weapon</div><div id="gname">Pistol</div><div id="ammo">12 <small>/ 12</small></div><div id="slots"><span id="slot1" class="on">1 Gun</span><span id="slot2">2 Knife</span></div></div>
+</div>
+<div id="overlay">
+  <div id="card">
+    <h1 id="otitle">Container Yard Gunfight</h1>
+    <p id="otext">You start with a pistol. Every kill swaps your gun for the next one. Pick a mode and a map.</p>
+    <div id="oboard" style="display:none"><div class="lbl" id="ohead"></div><table id="otable"></table></div>
+    <div id="modes" role="group" aria-label="Choose a game mode"></div>
+    <div id="maps" role="group" aria-label="Choose a map"></div>
+    <button id="go" type="button">Start fight</button>
+    <dl id="keys">
+      <dt>Mouse</dt><dd>Aim. Left button fires, right button zooms.</dd>
+      <dt>W A S D</dt><dd>Move. Hold Shift to sprint.</dd>
+      <dt>Space</dt><dd>Jump. Press again in the air for a double jump.</dd>
+      <dt>C</dt><dd>Crouch. Press while sprinting to slide.</dd>
+      <dt>Q</dt><dd>Dash in the direction you are moving.</dd>
+      <dt>1 / 2</dt><dd>Gun or knife. The mouse wheel also swaps. A stab from behind kills outright.</dd>
+      <dt>Tab</dt><dd>Hold to see the scoreboard.</dd>
+      <dt>R</dt><dd>Reload. Esc pauses.</dd>
+      <dt>M / N</dt><dd>M turns the music on or off. N mutes everything. <span id="snd"></span></dd>
+    </dl>
+    <p id="note">Needs a mouse and keyboard. If the mouse does not lock to the game, the arrow keys also turn you.</p>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="core.js"></script>
+<script src="guns.js"></script>
+<script src="world.js"></script>
+<script src="audio.js"></script>
+<script src="viewmodel.js"></script>
+<script src="bots.js"></script>
+<script src="hud.js"></script>
+<script src="combat.js"></script>
+<script src="game.js"></script>
+<script src="loop.js"></script>
+
+</body>
+</html>

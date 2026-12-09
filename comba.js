@@ -1,0 +1,157 @@
+'use strict';
+/* Shooting, the knife, damage, kills and scoring. */
+
+/* ---------- combat ---------- */
+function equip(i){
+  player.level=i;player.knife=false;const g=GUNS[i];player.ammo=g.mag;player.reloading=0;player.cool=.25;player.burstLeft=0;vmSwap=1;sfx.swap();buildGun(g);hud();
+}
+function killBot(e,by,head){
+  const near=Math.hypot(e.g.position.x-player.pos.x,e.g.position.z-player.pos.z)<28;
+  if(by===player||near)sfx.down(e.type);
+  e.alive=false;e.deaths++;e.dying=.5;e.respawn=time+2.2;
+  for(const m of e.mats)m.emissive.setHex(0);
+  tmpA.set(e.g.position.x,1.3*e.s,e.g.position.z);puff(tmpA,0xf2b42c,.5,.2);
+  credit(by,head);
+}
+function hurtEnemy(e,amount,head){   // the player hits a bot
+  if(!e.alive)return;
+  e.hp-=amount;e.flashT=.08;e.strafe=-e.strafe;e.strafeT=.6;e.seen=Math.max(e.seen,.5);
+  if(state==='play'){e.tgt=player;e.pickT=1.5;}
+  hitMark(head);blip(head?1500:900,.05,.05);if(head)sfx.ding();
+  if(e.hp<=0)killBot(e,player,head);
+}
+function botHit(t,amount,by){        // a bot hits another bot
+  if(!t.alive)return;
+  t.hp-=amount;t.flashT=.06;
+  if(t.hp<=0)killBot(t,by,false);
+}
+function credit(by,head){
+  if(state==='won')return;
+  if(by===player){
+    player.kills++;
+    if(mode==='gun'){
+      if(player.level>=GUNS.length-1){finish(player);return;}
+      equip(player.level+1);
+    }else{
+      if(mode==='team')teamScore[0]++;
+      equip((player.level+1)%GUNS.length);
+    }
+    blip(660,.09,.08);setTimeout(()=>blip(990,.12,.08),90);
+    feed((head?'Headshot. ':'Kill. ')+'New gun: <span>'+GUNS[player.level].name+'</span>');
+  }else if(by){
+    by.kills++;if(mode==='team')teamScore[by.team?1:0]++;
+  }
+  if(mode==='ffa'&&by&&(by===player?player.kills:by.kills)>=FFA_GOAL){finish(by);return;}
+  if(mode==='team'&&(teamScore[0]>=TEAM_GOAL||teamScore[1]>=TEAM_GOAL)){finish(by);return;}
+  hud();
+}
+function explode(p,g){
+  puff(p,0xffb347,2.6,.35);puff(p,0xfff1c2,1.3,.2);sfx.boom();
+  for(const e of enemies){if(!e.alive||!hostile(player,e))continue;
+    const d=Math.hypot(e.g.position.x-p.x,e.g.position.z-p.z,1.2-p.y);
+    if(d<6)hurtEnemy(e,g.dmg*(1-d/6.5),false);
+    if(state==='won')return;
+  }
+  const pd=p.distanceTo(eye());if(pd<4.5)hurtPlayer(55*(1-pd/4.5));
+}
+function fire(follow){
+  const g=GUNS[player.level];
+  if(player.reloading>0||(!follow&&player.cool>0))return;
+  if(player.ammo<=0){player.burstLeft=0;reload();return;}
+  player.ammo--;player.cool=g.rate;vmKick=Math.min(1,vmKick+g.kick*8);
+  if(g.burst&&!follow){player.burstLeft=g.burst-1;player.burstT=.07;}
+  if(!reduced)player.pitch+=g.kick*.25;
+  bang(g.pitch,.28,.12+.14/g.pitch*.5);
+  if(g.pierce)sfx.rail();
+  if(g.pellets>1&&!g.auto)sfx.pump();
+  flash.visible=true;flashT=.05;
+  const from=new THREE.Vector3();muzzle.getWorldPosition(from);
+  const origin=new THREE.Vector3();camera.getWorldPosition(origin);
+  if(g.rocket){
+    const dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+    const m=g.grav?new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),new THREE.MeshBasicMaterial({color:0x2e3a22}))
+                  :new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.5,8),new THREE.MeshBasicMaterial({color:0xffe2a0}));
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);m.position.copy(origin).addScaledVector(dir,.8);
+    const vel=dir.clone().multiplyScalar(g.speed||42);if(g.grav)vel.y+=3;
+    scene.add(m);rockets.push({m,vel,grav:g.grav||0,g,life:4});
+  }else{
+    const targets=solids.slice();for(const e of enemies)if(e.alive&&hostile(player,e))targets.push(...e.parts);
+    targets.push(floor);
+    const sp=g.spread*(zooming?.5:1)*(moving?1.5:1)*(player.crouch?.6:1);
+    for(let i=0;i<g.pellets;i++){
+      const dir=new THREE.Vector3((Math.random()-.5)*2*sp,(Math.random()-.5)*2*sp,-1).normalize().applyQuaternion(camera.quaternion);
+      ray.set(origin,dir);ray.far=150;
+      const hits=ray.intersectObjects(targets,false);
+      if(g.pierce){ // goes through every enemy in the line, stops at the first wall
+        let end=origin.clone().addScaledVector(dir,120);const done=new Set();
+        for(const h of hits){
+          const u=h.object.userData;
+          if(u&&u.e){if(!done.has(u.e)){done.add(u.e);hurtEnemy(u.e,g.dmg*(u.head?2:1),u.head);if(state==='won')return;}}
+          else{end=h.point;puff(end,0x9fefff,.2,.2);break;}
+        }
+        tracer(from,end,0x7fe9ff,.35);
+        continue;
+      }
+      const end=hits.length?hits[0].point:origin.clone().addScaledVector(dir,120);
+      tracer(from,end,g.gold?0xffd24a:0xfff3c4);
+      if(hits.length){
+        const u=hits[0].object.userData;
+        if(u&&u.e){hurtEnemy(u.e,g.dmg*(u.head?2:1),u.head);if(state==='won')return;}
+        else puff(end,0xd9d2c0,.09,.12);
+      }
+    }
+  }
+  if(player.ammo<=0)reload();
+  hud();
+}
+function setKnife(on){
+  if(state!=='play'||!!player.knife===on)return;
+  player.knife=on;player.reloading=0;player.burstLeft=0;player.cool=.3;vmSwap=1;zooming=false;
+  if(on)buildKnife();else buildGun(GUNS[player.level]);
+  sfx.swap();hud();
+}
+function knifeAttack(){
+  if(player.cool>0)return;
+  player.cool=.45;vmSwing=1;sfx.swing();
+  const origin=new THREE.Vector3(),dir=new THREE.Vector3();camera.getWorldPosition(origin);camera.getWorldDirection(dir);
+  let best=null,bd=3;
+  for(const e of enemies){
+    if(!e.alive||!hostile(player,e))continue;
+    tmpA.set(e.g.position.x,1.1*e.s,e.g.position.z).sub(origin);const d=tmpA.length();
+    if(d<bd&&tmpA.dot(dir)/d>.6){bd=d;best=e;}
+  }
+  if(best){
+    tmpA.set(best.g.position.x,1.1*best.s,best.g.position.z).sub(origin).normalize();
+    ray.set(origin,tmpA);ray.far=bd;
+    if(ray.intersectObjects(solids,false).length)return;      // a wall is in the way
+    // facing the same way as you means you are behind them
+    const back=Math.sin(best.g.rotation.y)*dir.x+Math.cos(best.g.rotation.y)*dir.z>.3;
+    sfx.stab();tmpB.set(best.g.position.x,1.2*best.s,best.g.position.z);puff(tmpB,0xffe9c0,.18,.12);
+    hurtEnemy(best,back?999:90,false);
+    if(back&&state==='play')feed('Backstab. New gun: <span>'+GUNS[player.level].name+'</span>');
+  }else{
+    ray.set(origin,dir);ray.far=2.2;const h=ray.intersectObjects(solids,false);
+    if(h.length){puff(h[0].point,0xfff1c2,.07,.1);tone('square',2400,1800,.04,.05);}
+  }
+}
+function reload(){
+  const g=GUNS[player.level];
+  if(player.knife||player.reloading>0||player.ammo>=g.mag)return;
+  player.reloading=g.reload;sfx.reload(g.reload);hud();
+}
+function hurtPlayer(d,by){
+  if(state!=='play')return;
+  player.hp-=d;player.lastHurt=time;if(player.hp>0)sfx.hurt();else sfx.die();$('hurt').style.opacity=Math.min(1,.35+d/40);
+  if(player.hp<=0){
+    player.hp=0;player.deaths++;state='dead';respawnAt=time+2.5;trigger=false;
+    feed((by&&by.name?by.name+' got you. ':'You went down. ')+'<span>Back in 2 seconds</span>');
+    if(by)credit(by,false);
+  }
+  hud();
+}
+function respawn(){
+  const s=freeSpot(0);let best=s,bd=0;
+  for(let i=0;i<12;i++){const c=freeSpot(0);let m=1e9;for(const e of enemies)if(e.alive)m=Math.min(m,Math.hypot(e.g.position.x-c.x,e.g.position.z-c.z));if(m>bd){bd=m;best=c;}}
+  player.pos.set(best.x,0,best.z);player.hp=100;player.vy=0;player.slideT=0;player.dashT=0;player.dashCd=0;
+  const g=GUNS[player.level];player.ammo=g.mag;player.reloading=0;state='play';hud();
+}
