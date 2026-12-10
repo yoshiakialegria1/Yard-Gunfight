@@ -4,7 +4,7 @@
 /* ---------- loop ---------- */
 let moving=false,bob=0,last=performance.now(),menuA=.6,slowT=0,slowN=0;
 function moveDir(){
-  const f=(keys.KeyW?1:0)-(keys.KeyS?1:0), r=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+  const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)+joy.y, r=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;
   if(!f&&!r)return null;
   const n=1/Math.hypot(f,r),sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
   return [(-sy*f+cy*r)*n,(-cy*f-sy*r)*n];
@@ -205,6 +205,7 @@ function frame(now){
   if(player.knife){vm.rotation.x+=-.15-vmSwing*.7;vm.rotation.y+=.5-vmSwing*1.7;vm.rotation.z+=.35;vm.position.x-=vmSwing*.24;}
   vm.visible=state!=='dead'&&state!=='menu'&&(player.knife||!(zooming&&g.zoom<30));
   $('cross').style.opacity=state==='play'?1:0;
+  if(touchUI)touchFrame();
   renderer.render(scene,camera);
 }
 equip(0);

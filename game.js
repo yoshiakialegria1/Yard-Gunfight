@@ -98,9 +98,10 @@ function openMap(){
 
 /* ---------- match flow ---------- */
 let pausedFrom='play';
-function clearInput(){for(const k in keys)keys[k]=false;trigger=false;triggerFresh=false;zooming=false;}
+function clearInput(){for(const k in keys)keys[k]=false;trigger=false;triggerFresh=false;zooming=false;touchReset();}
 function wakeAudio(){initAudio();if(actx&&actx.state==='suspended')actx.resume();}
 function lockMouse(){
+  if(touchUI){fallback=true;goFull();return;}
   if(document.pointerLockElement===canvas)return;
   try{const p=canvas.requestPointerLock();if(p&&p.catch)p.catch(()=>{fallback=true;});}catch(e){fallback=true;}
 }
@@ -176,7 +177,7 @@ function netLobby(){   // show the room screen (after joining, or when the host 
 }
 function netBegin(){   // a match starts for this player
   wakeAudio();clearInput();state='menu';startMatch();hideMenu();
-  if(net.host)lockMouse();else feed('Match on. <span>Click to aim</span>');
+  if(net.host||touchUI)lockMouse();else feed('Match on. <span>Click to aim</span>');
   hud();
 }
 function playerName(){
@@ -254,6 +255,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyM'&&!e.repeat){toggleMusic();return;}
   if(e.code==='KeyN'&&!e.repeat){toggleSound();return;}
   if(state!=='play'&&state!=='dead')return;
+  if(touchUI&&/^Key[WASD]$/.test(e.code))setTouch(false);   // a keyboard turned up: back to mouse and keys
   if(GAME_KEYS.includes(e.code))e.preventDefault();
   keys[e.code]=true;
   if(e.code==='Escape'){pause();return;}
