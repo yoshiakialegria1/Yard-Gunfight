@@ -156,7 +156,7 @@ function paintSky(M){
 }
 
 const solids=[];   // meshes that block bullets and sight
-const boxes=[];    // {x0,x1,z0,z1} for movement
+const boxes=[];    // {x0,x1,z0,z1,h} for movement; h is the height of the top
 const mapObjs=[];  // everything a map adds, removed when the map changes
 let neonEdges=false;
 function addBox(x,z,w,d,h,color,glow,t){
@@ -164,9 +164,14 @@ function addBox(x,z,w,d,h,color,glow,t){
   if(t&&TS[t])boxUV(geo,w,h,d,TS[t]);
   const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:.85,emissive:glow||0,map:t?tex(t):null}));
   m.position.set(x,h/2,z);m.castShadow=m.receiveShadow=true;scene.add(m);solids.push(m);mapObjs.push(m);
-  boxes.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2});
+  boxes.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,h});
   if(neonEdges&&glow){const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:glow===0x4a0a48?0xff3ad0:0x2ad8ff}));m.add(e);}
   return m;
+}
+// scenery you can walk and shoot through, such as tree tops
+function deco(x,y,z,w,h,d,color){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.9}));
+  m.position.set(x,y,z);m.castShadow=true;scene.add(m);mapObjs.push(m);return m;
 }
 let seed=1;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
 function scatter(n,gen,pad){
@@ -215,7 +220,7 @@ function roof(x,z,w,d,base,h,color){   // pitched roof: a four-sided cone stretc
 function addRound(x,z,r,h,color){      // a solid cylinder: blocks bullets, collides as a square
   const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,14),new THREE.MeshStandardMaterial({color,roughness:.9}));
   m.position.set(x,h/2,z);m.castShadow=m.receiveShadow=true;scene.add(m);solids.push(m);mapObjs.push(m);
-  boxes.push({x0:x-r*.85,x1:x+r*.85,z0:z-r*.85,z1:z+r*.85});return m;
+  boxes.push({x0:x-r*.85,x1:x+r*.85,z0:z-r*.85,z1:z+r*.85,h});return m;
 }
 function barrel(x,z,color){
   addRound(x,z,.45,1.15,color);
@@ -277,7 +282,7 @@ function column(x,z,r,h,color){
 function fence(x0,z0,x1,z1){            // axis-aligned rail fence: stops movement, lets bullets through
   const along=Math.abs(x1-x0)>Math.abs(z1-z0), len=along?Math.abs(x1-x0):Math.abs(z1-z0);
   const cx=(x0+x1)/2, cz=(z0+z1)/2;
-  boxes.push({x0:Math.min(x0,x1)-.1,x1:Math.max(x0,x1)+.1,z0:Math.min(z0,z1)-.1,z1:Math.max(z0,z1)+.1});
+  boxes.push({x0:Math.min(x0,x1)-.1,x1:Math.max(x0,x1)+.1,z0:Math.min(z0,z1)-.1,z1:Math.max(z0,z1)+.1,h:1.1});
   for(const y of [.45,.9])decoBox(cx,y,cz,along?len:.08,.12,along?.08:len,0x8a6a45);
   const n=Math.max(1,Math.round(len/2));
   for(let i=0;i<=n;i++)decoBox(x0+(x1-x0)*i/n,.55,z0+(z1-z0)*i/n,.16,1.1,.16,0x6f5435);
@@ -473,7 +478,7 @@ function buildHarbor(){
   const ship=(x,z,cx,hull,dir)=>{   // a moored ship: hull, pointed bow, cabin, funnel, mast and rails
     addBox(x,z,20,5,3.6,hull,0,'metal');
     const bow=cyl(x+dir*11.45,1.8,z,2.89,2.89,3.6,hull,0,3);bow.rotation.y=dir*Math.PI/2;
-    boxes.push({x0:x+dir*10-(dir<0?2:0),x1:x+dir*10+(dir>0?2:0),z0:z-1.6,z1:z+1.6});
+    boxes.push({x0:x+dir*10-(dir<0?2:0),x1:x+dir*10+(dir>0?2:0),z0:z-1.6,z1:z+1.6,h:99});
     decoBox(x,1.1,z,20.08,.5,5.08,0xb8bcc0);decoBox(x,3.64,z,19.6,.1,4.6,0xeef3f6);
     addBox(cx,z,6,3.4,6.2,0xdfe6ea,0,'plaster');decoBox(cx,6.3,z,6.6,.2,4,0x3a4650);
     for(const s of [-1,1])for(const k of [-2,-.7,.7,2])decoBox(cx+k,5,z+s*1.72,.8,.7,.08,0xffd98a,0x6a4a10);
@@ -529,6 +534,51 @@ function buildArena(){
     m.material.emissive.setHex(0xffffff);m.material.emissiveMap=t;m.material.fog=false;m.castShadow=false;
   });
 }
+function buildCastle(){
+  seed=60417;
+  const stone=0x8d9296, dark=0x6f7478;
+  for(const k of [-1,1]){
+    for(const j of [-1,1]){
+      addBox(j*12.5,k*22,19,1.2,4,stone,0,'stone');addBox(k*22,j*12.5,1.2,19,4,stone,0,'stone');      // curtain wall with a gate in each side
+      addBox(k*22,j*22,5,5,7,dark,0,'stone');                                              // corner towers
+      addBox(k*6,j*6,3,3,6,dark,0,'stone');                                                // keep pillars
+      addBox(k*3.8,j*22,1.6,1.6,5.2,dark,0,'stone');addBox(k*22,j*3.8,1.6,1.6,5.2,dark,0,'stone');   // gate posts
+    }
+    addBox(k*13,0,1.2,7,1.25,stone,0,'stone');addBox(0,k*13,7,1.2,1.25,stone,0,'stone');             // inner low walls
+  }
+  scatter(12,()=>{const c=rnd()<.5,s=1.3+rnd()*.8;return {w:c?s:3+rnd()*2,d:c?s:1.2,h:rnd()<.6?1.25:2.6,color:c?0x7a5a3a:stone,t:c?'planks':'stone'};},1.6);
+}
+function buildMetro(){
+  seed=88123;
+  addBox(-6,-21,30,3.2,3.6,0xc23b2e);addBox(8,21,30,3.2,3.6,0x2e6fc2);           // two trains
+  addBox(-6,-21,28,2.6,4.1,0xd8d8d2);addBox(8,21,28,2.6,4.1,0xd8d8d2);           // their roofs
+  for(let x=-24;x<=24;x+=8){addBox(x,-11,1.2,1.2,7,0xb9b5a8);addBox(x,11,1.2,1.2,7,0xb9b5a8);} // platform pillars
+  for(const k of [-1,1]){
+    addBox(k*18,0,4.5,4.5,3,0x3f5a4a);                                           // ticket booths
+    addBox(k*9,k*5,3.2,1,1.25,0x5a4630);addBox(k*9,-k*5,3.2,1,1.25,0x5a4630);    // benches
+    addBox(k*27,k*4,4,8,1.25,0x8a8a84);addBox(k*27,k*4-k*1,4,4,2.5,0x8a8a84);    // stair blocks
+    addBox(0,k*15.2,40,.4,.5,0xe8c21a);                                          // platform edge
+  }
+  scatter(10,()=>{const s=1.2+rnd()*.8;return {w:s,d:s,h:rnd()<.6?1.25:2.5,color:rnd()<.5?0x4a4f58:0x7a6a3c};},1.6);
+  for(const x of [-20,0,20]){lamp(x,5.5,-8,0xffe2b0,1.4);lamp(x,5.5,8,0xffe2b0,1.4);}
+}
+function buildJungle(){
+  seed=27701;
+  const moss=[0x6f7d5a,0x5d6b4a,0x7a8468,0x8a8a70];
+  addBox(0,-19,16,11,1.25,moss[0],0,'stone');addBox(0,-19,12,8,2.5,moss[2],0,'stone');addBox(0,-19,8,5,3.75,moss[3],0,'stone');addBox(0,-19,3,2.4,5.2,0x9a8a5a); // stepped temple
+  addBox(-7,-12.4,1.2,1.2,3.2,moss[1],0,'stone');addBox(7,-12.4,1.2,1.2,3.2,moss[1],0,'stone');
+  let trees=0,tries=0;
+  while(trees<16&&tries<400){
+    tries++;const x=(rnd()*2-1)*(HALF-5),z=(rnd()*2-1)*(HALF-5);
+    if(Math.hypot(x,z)<6)continue;
+    let ok=true;for(let i=4;i<boxes.length;i++){const b=boxes[i];if(x-2<b.x1&&x+2>b.x0&&z-2<b.z1&&z+2>b.z0){ok=false;break;}}
+    if(!ok)continue;
+    const h=5+rnd()*2;addBox(x,z,.9,.9,h,0x5a4028);
+    blob(x,h+.6,z,2.4,0x2f6b34,1,.6,1);blob(x+.4,h+1.9,z-.3,1.6,0x3a7d3e,1,.6,1);trees++;
+  }
+  scatter(12,()=>{const flip=rnd()<.5,len=3+rnd()*5,low=rnd()<.5;return {w:flip?len:1,d:flip?1:len,h:low?1.25:2.6+rnd(),color:moss[Math.floor(rnd()*4)],t:'stone'};},2);
+  scatter(8,()=>{const s=1.2+rnd()*.6;return {w:s,d:s,h:1.25,color:0x7a7a66};},1.5);
+}
 const MAPS=[
  {name:'Container Yard',desc:'Open daylight yard with long sight lines.',count:7,sky:0xa9bcc6,zen:0x5f86a8,fog:[30,110],ground:'asphalt',floor:'#474f53',out:0x3f474b,line:'rgba(242,180,44,.6)',hemi:[0xdfeaf0,0x4a4a40,.85],sun:[0xfff0d0,.95],sunPos:[30,50,20],wall:0x8a9296,wallT:'concrete',wallH:5,build:buildYard},
  {name:'Night Depot',desc:'Dark warehouse. Pillars, racks and tight lanes.',count:9,sky:0x0c121c,zen:0x05070c,fog:[10,60],ground:'concrete',floor:'#2f353c',out:0x0c121c,line:'rgba(230,170,40,.55)',hemi:[0x8ea3c4,0x1c2026,.6],sun:[0x9db8ff,.25],sunPos:[10,60,10],wall:0x3a424c,wallT:'metal',wallH:9.5,roof:true,camY:7,build:buildDepot},
@@ -536,13 +586,16 @@ const MAPS=[
  {name:'Ghost Town',desc:'A main street, alleys and porches at sunset.',count:8,sky:0xe9a36c,zen:0x5a5a8a,fog:[30,120],ground:'dirt',floor:'#a8845a',out:0xa07a52,line:'',hemi:[0xffd9b0,0x70503a,.85],sun:[0xffb070,1],sunPos:[60,22,10],wall:0x7a5a40,wallT:'planks',wallH:4.5,build:buildTown},
  {name:'Green Village',desc:'Cottages, a market square, a barn and fenced fields.',count:8,sky:0xbfe0f2,zen:0x4a90d0,fog:[40,140],ground:'grass',floor:'#5d8a4a',out:0x5d8a4a,line:'',hemi:[0xeaf6ff,0x5a7a40,.9],sun:[0xfff2c8,1],sunPos:[35,50,25],wall:0x9a9a8a,wallT:'stone',wallH:2.6,build:buildVillage},
  {name:'Frozen Harbor',desc:'Ships and crates in thick, icy fog.',count:9,sky:0xdfe9f0,zen:0xa8c0d0,fog:[10,56],ground:'snow',floor:'#c9d5dc',out:0x4a6478,line:'',hemi:[0xffffff,0x8fa3b0,.95],sun:[0xe6f2ff,.6],sunPos:[-30,40,30],cam:[-27,10,27],wall:0x9aa8b2,wallT:'concrete',wallH:3,build:buildHarbor},
- {name:'Neon Arena',desc:'A mirrored arena lit in pink and cyan.',count:10,sky:0x120a24,zen:0x03020a,fog:[22,90],ground:'neon',floor:'#15131f',out:0x07060f,line:'rgba(255,60,200,.7)',hemi:[0x8a7ad0,0x15101f,.55],sun:[0xb0a0ff,.3],sunPos:[20,60,-20],wall:0x14121f,wallT:'metal',wallH:7,stars:true,neon:true,build:buildArena}
+ {name:'Neon Arena',desc:'A mirrored arena lit in pink and cyan.',count:10,sky:0x120a24,zen:0x03020a,fog:[22,90],ground:'neon',floor:'#15131f',out:0x07060f,line:'rgba(255,60,200,.7)',hemi:[0x8a7ad0,0x15101f,.55],sun:[0xb0a0ff,.3],sunPos:[20,60,-20],wall:0x14121f,wallT:'metal',wallH:7,stars:true,neon:true,build:buildArena},
+ {name:'Castle Keep',desc:'Curtain walls, four gates and corner towers.',count:9,sky:0x9aa7b0,fog:[30,100],floor:'#6d7466',line:'rgba(40,50,40,.3)',hemi:[0xdfe6ea,0x4a4f48,.95],sun:[0xfff2d8,.75],wall:0x7c8186,zen:0x5f7f9c,ground:'dirt',out:0x596052,sunPos:[30,45,25],wallT:'stone',wallH:7,build:buildCastle},
+ {name:'Metro Station',desc:'Two trains, platforms and pillars underground.',count:9,sky:0x14161b,fog:[14,72],floor:'#56585a',line:'rgba(232,194,26,.35)',hemi:[0xa9b2c0,0x24262b,.65],sun:[0xcfd8ff,.25],wall:0x3a3d44,zen:0x06070a,ground:'concrete',out:0x14161b,sunPos:[10,60,10],wallT:'concrete',wallH:9.5,roof:true,camY:7,build:buildMetro},
+ {name:'Jungle Temple',desc:'Trees, mossy ruins and a temple you can climb.',count:10,sky:0x9cc7a0,fog:[18,75],floor:'#4d6b3c',line:'rgba(20,50,20,.25)',hemi:[0xe6ffd8,0x3a5230,1],sun:[0xfff6c8,.85],wall:0x5f6f4c,zen:0x4f96b8,ground:'grass',out:0x3f5a32,sunPos:[35,50,-20],wallT:'stone',wallH:5,build:buildJungle}
 ];
 let mapIndex=0;
 function loadMap(i){
   mapIndex=i;const M=MAPS[i];
   for(const o of mapObjs){scene.remove(o);o.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material)c.material.dispose();});}
-  mapObjs.length=0;solids.length=0;boxes.length=0;
+  mapObjs.length=0;solids.length=0;boxes.length=0;clearDecals();
   scene.background=new THREE.Color(M.sky);scene.fog=new THREE.Fog(M.sky,M.fog[0],M.fog[1]);
   hemi.color.setHex(M.hemi[0]);hemi.groundColor.setHex(M.hemi[1]);hemi.intensity=M.hemi[2];
   sun.color.setHex(M.sun[0]);sun.intensity=M.sun[1];paintSky(M);
@@ -557,6 +610,7 @@ function loadMap(i){
   if(M.stars)stars(500);
   for(const o of mapObjs)o.traverse(c=>{c.updateMatrix();c.matrixAutoUpdate=false;});   // nothing in a map moves
   buildNav();
+  if(typeof buildMini==='function')buildMini();
 }
 
 /* bots path-find over a 1 m grid: a breadth-first flood from the player's cell */
@@ -614,6 +668,29 @@ function collide(p,r){
       if(m===l)p.x=b.x0-r;else if(m===rr)p.x=b.x1+r;else if(m===n)p.z=b.z0-r;else p.z=b.z1+r;
     }
   }
+}
+// the player's version: boxes you are standing above do not block you, and you can stand on their tops
+function groundAt(x,z,y){
+  let g=0;
+  for(const b of boxes){if(b.h>g&&b.h<=y+.4&&x>b.x0-.25&&x<b.x1+.25&&z>b.z0-.25&&z<b.z1+.25)g=b.h;}
+  return g;
+}
+function collidePlayer(p,r){
+  let ledge=0;   // top of a box you are pressed against that is within reach to climb
+  for(let k=0;k<2;k++)for(const b of boxes){
+    if(p.y>=b.h-.05)continue;
+    const cx=Math.max(b.x0,Math.min(p.x,b.x1)), cz=Math.max(b.z0,Math.min(p.z,b.z1));
+    const dx=p.x-cx, dz=p.z-cz, d2=dx*dx+dz*dz;
+    if(d2>=r*r)continue;
+    if(b.h-p.y<=1.15&&b.h>ledge)ledge=b.h;
+    if(d2>1e-8){const d=Math.sqrt(d2);p.x=cx+dx/d*r;p.z=cz+dz/d*r;}
+    else{
+      const l=p.x-b.x0,rr=b.x1-p.x,n=p.z-b.z0,f=b.z1-p.z,m=Math.min(l,rr,n,f);
+      if(m===l)p.x=b.x0-r;else if(m===rr)p.x=b.x1+r;else if(m===n)p.z=b.z0-r;else p.z=b.z1+r;
+    }
+  }
+  const lim=HALF-.6;p.x=Math.max(-lim,Math.min(lim,p.x));p.z=Math.max(-lim,Math.min(lim,p.z));
+  return ledge;
 }
 function freeSpot(minDist){
   for(let i=0;i<200;i++){

@@ -32,31 +32,53 @@ function hud(){
     let lead=null;for(const e of enemies)if(e.active&&(!lead||e.kills>lead.kills))lead=e;
     lbl='You '+player.kills+' · '+(lead?lead.name+' '+lead.kills:'')+' · First to '+FFA_GOAL;
   }else if(mode==='team')lbl='Blue '+teamScore[0]+' · Red '+teamScore[1]+' · First to '+TEAM_GOAL;
+  else if(mode==='koth')lbl='Blue '+teamScore[0]+' · Red '+teamScore[1]+' · Hold the hill to '+modeDef().goal;
+  else if(mode==='elim'){
+    let b=state==='play'?1:0,r=0;for(const e of enemies)if(e.alive){if(e.team)r++;else b++;}
+    lbl='Round '+round.n+' · Blue '+teamScore[0]+' · Red '+teamScore[1]+' · '+b+' v '+r+' alive';
+  }else if(mode==='surv')lbl='Wave '+wave.n+' · '+Math.min(wave.killed,waveQuota())+' of '+waveQuota()+' down · '+player.kills+' kills';
   $('ladlbl').textContent=lbl;
   [...pips.children].forEach((b,i)=>{b.className=i<player.level?'done':i===player.level?'now':'';});
+}
+const decals=[], DECAL_G=new THREE.PlaneGeometry(.1,.1), DECAL_M=new THREE.MeshBasicMaterial({color:0x0d0d0d,transparent:true,opacity:.7,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+function decal(h){            // a bullet hole where a shot hit a wall or the floor
+  if(!h.face)return;
+  const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);
+  const m=new THREE.Mesh(DECAL_G,DECAL_M);m.position.copy(h.point).addScaledVector(n,.012);m.lookAt(h.point.clone().add(n));
+  const s=.7+Math.random()*.7;m.scale.set(s,s,1);scene.add(m);decals.push(m);
+  if(decals.length>90)scene.remove(decals.shift());
+}
+function clearDecals(){for(const m of decals)scene.remove(m);decals.length=0;}
+function shell(g){            // a spent case thrown out to the right
+  const big=g.kind==='shotgun'||g.kind==='sniper'||g.kind==='revolver';
+  const m=new THREE.Mesh(new THREE.BoxGeometry(.012,.012,big?.05:.03),new THREE.MeshBasicMaterial({color:g.kind==='shotgun'?0xb5332a:0xd4a93a,transparent:true}));
+  const p=new THREE.Vector3(.03,.05,-.12);vm.localToWorld(p);m.position.copy(p);
+  const v=new THREE.Vector3(1.6+Math.random()*1.2,2+Math.random(),.3-Math.random()*.6).applyQuaternion(camera.quaternion);
+  v.x+=player.vx;v.z+=player.vz;
+  scene.add(m);fx.push({obj:m,life:1.3,max:1.3,kind:'shell',v,floor:groundAt(p.x,p.z,player.pos.y+.1)});
 }
 let boardOn=false,boardT=0;
 function drawBoard(table){
   const rows=[{name:'You',k:player.kills,d:player.deaths,team:0,me:true,kind:'Gun '+(player.level+1)+' of '+GUNS.length}];
   for(const e of enemies)if(e.active)rows.push({name:e.name,k:e.kills,d:e.deaths,team:e.team,kind:e.remote?'Player':e.type[0].toUpperCase()+e.type.slice(1)});
   rows.sort((a,b)=>b.k-a.k||a.d-b.d);
-  if(mode==='team')rows.sort((a,b)=>(a.team?1:0)-(b.team?1:0));
+  if(isTeam())rows.sort((a,b)=>(a.team?1:0)-(b.team?1:0));
   table.textContent='';
   const tr=(cells,cls,th)=>{const r=document.createElement('tr');if(cls)r.className=cls;
     cells.forEach(c=>{const d=document.createElement(th?'th':'td');d.textContent=c;r.appendChild(d);});table.appendChild(r);return r;};
   tr(['#','Player','Type','Kills','Deaths'],'',true);
   let n=0,lastTeam=-1;
   for(const r of rows){
-    if(mode==='team'&&(r.team?1:0)!==lastTeam){
+    if(isTeam()&&(r.team?1:0)!==lastTeam){
       lastTeam=r.team?1:0;n=0;
-      const h=tr([(lastTeam?'Red team':'Blue team')+' · '+teamScore[lastTeam]+' of '+TEAM_GOAL],'team '+(lastTeam?'red':'blue'));h.firstChild.colSpan=5;
+      const h=tr([(lastTeam?'Red team':'Blue team')+' · '+teamScore[lastTeam]+' of '+modeDef().goal],'team '+(lastTeam?'red':'blue'));h.firstChild.colSpan=5;
     }
-    n++;tr([n,r.name,r.kind,r.k,r.d],(r.me?'me ':'')+(mode==='team'?(r.team?'red':'blue'):''));
+    n++;tr([n,r.name,r.kind,r.k,r.d],(r.me?'me ':'')+(isTeam()?(r.team?'red':'blue'):''));
   }
 }
 function boardTitle(){
   const M=MODES.find(m=>m.id===mode);
-  return M.name+' · '+MAPS[mapIndex].name+(mode==='ffa'?' · First to '+FFA_GOAL:mode==='gun'?' · Bot kills are kills on you':'');
+  return M.name+' · '+MAPS[mapIndex].name+' · '+DIFF.name+(mode==='ffa'?' · First to '+FFA_GOAL:mode==='gun'?' · Bot kills are kills on you':mode==='surv'?' · Wave '+wave.n:mode==='elim'?' · Round '+round.n:'');
 }
 function showBoard(on){
   boardOn=on;$('board').hidden=!on;
@@ -64,3 +86,40 @@ function showBoard(on){
 }
 function feed(html){$('feed').innerHTML=html;$('feed').style.opacity=1;feedT=2.2;}
 function hitMark(head){const h=$('hit');h.className=head?'head':'';h.style.opacity=1;hitT=.15;}
+
+// ---------- minimap: north is up, the map's boxes are drawn once per map, dots are redrawn a few times a second
+const mini=$('mini'), mctx=mini.getContext('2d'), miniBase=document.createElement('canvas');
+miniBase.width=miniBase.height=mini.width;
+const MS=mini.width/(HALF*2);
+let miniT=0;
+function buildMini(){
+  const c=miniBase.getContext('2d'),W=miniBase.width;
+  c.clearRect(0,0,W,W);c.fillStyle='rgba(10,15,18,.78)';c.fillRect(0,0,W,W);
+  for(const b of boxes){
+    const x0=Math.max(-HALF,b.x0),x1=Math.min(HALF,b.x1),z0=Math.max(-HALF,b.z0),z1=Math.min(HALF,b.z1);
+    if(x1<=x0||z1<=z0)continue;
+    c.fillStyle=b.h>=4?'#93a3ab':b.h>=2?'#6d7c84':'#4b585f';
+    c.fillRect((x0+HALF)*MS,(z0+HALF)*MS,Math.max(2,(x1-x0)*MS),Math.max(2,(z1-z0)*MS));
+  }
+}
+function drawMini(){
+  const c=mctx,W=mini.width,X=v=>(v+HALF)*MS;
+  c.clearRect(0,0,W,W);c.drawImage(miniBase,0,0);
+  if(mode==='koth'){
+    const col=['#4aa3ff','#ff5a4a','#f2b42c','#f3efe4'][hill.owner]||'#f3efe4';
+    c.beginPath();c.arc(X(hill.x),X(hill.z),hill.r*MS,0,Math.PI*2);
+    c.globalAlpha=.25;c.fillStyle=col;c.fill();c.globalAlpha=1;c.lineWidth=3;c.strokeStyle=col;c.stroke();
+  }
+  for(const e of enemies){
+    if(!e.alive)continue;
+    const p=e.g.position, foe=hostile(player,e);
+    // enemies only show when they are close or have just fired; your own team always shows
+    if(foe&&!(time-e.lastShot<=2.5)&&Math.hypot(p.x-player.pos.x,p.z-player.pos.z)>16)continue;
+    c.beginPath();c.arc(X(p.x),X(p.z),7,0,Math.PI*2);
+    c.fillStyle=foe?'#ff5a4a':'#4aa3ff';c.fill();c.lineWidth=1.5;c.strokeStyle='rgba(0,0,0,.6)';c.stroke();
+  }
+  c.save();c.translate(X(player.pos.x),X(player.pos.z));c.rotate(-player.yaw);
+  c.beginPath();c.moveTo(0,-19);c.lineTo(12,12);c.lineTo(0,5);c.lineTo(-12,12);c.closePath();
+  c.fillStyle=state==='dead'?'#8a8f92':'#f2b42c';c.fill();c.lineWidth=2;c.strokeStyle='#0c1114';c.stroke();
+  c.restore();
+}
