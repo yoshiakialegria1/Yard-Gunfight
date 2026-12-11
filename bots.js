@@ -22,13 +22,14 @@ function makeEnemy(i){
   const skin=std(0xe9b48f), shirt=std(0xe6dcc6), pants=std(0x4d5f7d), leather=std(0x6b4226), dark=std(0x1c1d20,.5), white=std(0xf4f1e8), steel=std(0x8d939b,.4);
   const hasHat=type==='heavy'||(type==='grunt'&&i%2===0), hasPack=type!=='runner';
   const parts=[];
-  const add=(parent,geo,mat,x,y,z,head)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);if(head!==null){m.userData={e:null,head:!!head};parts.push(m);}return m;};
+  const add=(parent,geo,mat,x,y,z,head)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);if(head!==null){m.userData={e:null,head:!!head};parts.push(m);}return m;};
   const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d), S=r=>new THREE.SphereGeometry(r,12,9), C=(rt,rb,h)=>new THREE.CylinderGeometry(rt,rb,h,12);
   // short legs with big boots, swinging from the hip
   const leg=x=>{const p=new THREE.Group();p.position.set(x,.62,0);g.add(p);
     add(p,C(.17,.16,.36),pants,0,-.16,0,false);add(p,C(.2,.2,.1),leather,0,-.34,0,false);
     add(p,B(.32,.3,.48),leather,0,-.47,.06,false);add(p,B(.34,.06,.52),dark,0,-.59,.07,false);return p;};
   const legL=leg(-.22),legR=leg(.22);
+  legL.children.concat(legR.children).forEach(m=>{m.userData.leg=true;});   // leg hits do less damage
   add(g,C(.4,.36,.24),pants,0,.7,0,false).scale.z=.8;                // hips
   add(g,C(.43,.43,.1),leather,0,.84,0,false).scale.z=.82;            // belt
   add(g,B(.14,.12,.06),steel,0,.84,.36,null);                         // buckle
@@ -75,22 +76,24 @@ function makeEnemy(i){
   return e;
 }
 function spawnEnemy(e){
-  const s=freeSpot(20);e.g.position.set(s.x,0,s.z);e.g.rotation.x=0;e.hp=e.T.hp;e.alive=true;e.dying=0;e.seen=0;e.fire=1+Math.random();e.flee=false;e.fleeT=0;e.fleeCd=0;e.dodgeCd=0;e.burstLeft=e.T.burst;e.stuck=0;e.tgt=null;e.pickT=0;
+  const s=mode==='elim'?sideSpot(e.team):freeSpot(20);e.g.position.set(s.x,0,s.z);e.g.rotation.x=0;e.maxHp=e.T.hp*(hostile(player,e)?DIFF.hp:1);e.spdMul=1;e.lastShot=-9;
+  if(mode==='surv'){wave.spawned++;const k=wave.n-1;e.maxHp*=1+k*.1;e.spdMul=1+Math.min(.45,k*.04);}
+  e.hp=e.maxHp;e.alive=true;e.dying=0;e.seen=0;e.fire=1+Math.random();e.flee=false;e.fleeT=0;e.fleeCd=0;e.dodgeCd=0;e.burstLeft=e.T.burst;e.stuck=0;e.tgt=null;e.pickT=0;
   for(const m of e.mats)m.emissive.setHex(0);
   scene.add(e.g);
 }
 function placeEnemies(){
-  const n=net.on?0:MAPS[mapIndex].count, allies=mode==='team'?Math.floor((n-1)/2):0;
-  let given=0;teamScore[0]=teamScore[1]=0;
+  const n=net.on?0:MAPS[mapIndex].count, allies=isTeam()?Math.floor((n-1)/2):0;
+  let given=0;teamScore[0]=teamScore[1]=0;resetMode();
   enemies.forEach((e,i)=>{
     if(e.remote)return;
-    scene.remove(e.g);e.alive=false;e.dying=0;e.active=i<n;e.kills=0;e.deaths=0;e.name=NAMES[i];
+    scene.remove(e.g);e.alive=false;e.dying=0;e.active=i<n;e.kills=0;e.deaths=0;e.name=NAMES[i];e.obj=i%3!==0;e.respawn=0;
     if(e.c0===undefined){
       e.c0=e.mats[0].color.getHex();e.c2=e.mats[2].color.getHex();
       e.tag=new THREE.Mesh(new THREE.ConeGeometry(.16,.3,4),new THREE.MeshBasicMaterial({color:0x4aa3ff}));
       e.tag.rotation.x=Math.PI;e.tag.position.y=2.85;e.g.add(e.tag);
     }
-    if(mode==='team'){
+    if(isTeam()){
       const ally=i%2===1&&given<allies;if(ally)given++;
       e.team=ally?0:1;
       e.mats[0].color.setHex(ally?0x2f62d0:0xc0392b);e.mats[2].color.setHex(ally?0xa9d1ff:0xffd0b0);
@@ -98,22 +101,118 @@ function placeEnemies(){
       e.team=mode==='ffa'?i+1:1;
       e.mats[0].color.setHex(e.c0);e.mats[2].color.setHex(e.c2);
     }
-    e.tag.visible=mode==='team'&&e.team===0;
-    if(e.active)spawnEnemy(e);
+    e.tag.visible=isTeam()&&e.team===0;
+    if(e.active&&mode!=='surv')spawnEnemy(e);
   });
 }
 for(let i=0;i<10;i++)enemies.push(makeEnemy(i));
 
 const ray=new THREE.Raycaster();
 const tmpD=new THREE.Vector3(),tmpA=new THREE.Vector3(),tmpB=new THREE.Vector3(),tmpC=new THREE.Vector3();
-function eye(){return tmpC.set(player.pos.x,player.pos.y+player.eyeH,player.pos.z);}
+function eye(){return tmpC.set(player.pos.x+Math.cos(player.yaw)*player.lean*.45,player.pos.y+player.eyeH,player.pos.z-Math.sin(player.yaw)*player.lean*.45);}
 const MODES=[
-  {id:'gun', name:'Gun Game',    desc:'You against every bot. Get a kill with all 16 guns.'},
+  {id:'gun', name:'Gun Game',    desc:'You against every bot. Get a kill with all '+GUNS.length+' guns.'},
   {id:'ffa', name:'Free-for-All',desc:'Everyone fights everyone. First to 15 kills wins.'},
-  {id:'team',name:'Team Fight',  desc:'Blue against red, with bots on your side. First team to 25.'}
+  {id:'team',name:'Team Fight',  desc:'Blue against red, with bots on your side. First team to 25.',team:true,goal:25},
+  {id:'koth',name:'King of the Hill',desc:'Blue against red. Hold the marked zone to score. First team to 100.',team:true,goal:100},
+  {id:'elim',name:'Elimination', desc:'Blue against red with one life each round. First team to win 4 rounds.',team:true,goal:4},
+  {id:'surv',name:'Survival',    desc:'One life against waves of bots that keep getting tougher.'}
 ];
+function modeDef(){return MODES.find(m=>m.id===mode);}
+function isTeam(){return !!modeDef().team;}
 const FFA_GOAL=15, TEAM_GOAL=25, NAMES=['Rusty','Dusty','Buck','Hank','Clem','Jeb','Mabel','Otis','Wade','Zeke'];
+// how good the bots you fight are; bots on your own team always play at Normal
+const DIFFS=[
+  {id:'easy',  name:'Easy',  acc:.6, dmg:.7, react:.9, speed:.9, pause:1.4,hp:.85,dodge:.5},
+  {id:'normal',name:'Normal',acc:1,  dmg:1,  react:.5, speed:1,  pause:1,  hp:1,  dodge:1},
+  {id:'hard',  name:'Hard',  acc:1.3,dmg:1.3,react:.3, speed:1.1,pause:.75,hp:1.15,dodge:1.5},
+  {id:'insane',name:'Insane',acc:1.7,dmg:1.7,react:.15,speed:1.2,pause:.55,hp:1.3,dodge:2}
+];
+let DIFF=DIFFS[1];
+try{const d=DIFFS.find(x=>x.id===localStorage.getItem('gf-diff'));if(d)DIFF=d;}catch(e){}
 let mode='gun';const teamScore=[0,0];
+// state for the objective modes: the hill, the elimination round and the survival wave
+const hill={x:0,z:0,r:6,until:0,acc:0,owner:-2,mesh:null,mats:[],field:new Int16Array(NAV*NAV)};
+const round={n:1,over:0};
+const wave={n:1,spawned:0,killed:0,startAt:0};
+const HILL_COL=[0x4aa3ff,0xff5a4a,0xf2b42c,0xf3efe4];
+function waveQuota(){return 4+wave.n*2;}
+function sideSpot(team){
+  let s=freeSpot(0);
+  for(let i=0;i<60;i++){if(team?s.x>10:s.x<-10)break;s=freeSpot(0);}
+  return s;
+}
+function moveHill(){
+  let s=freeSpot(0);
+  for(let i=0;i<60;i++){if(Math.abs(s.x)<HALF-9&&Math.abs(s.z)<HALF-9&&Math.hypot(s.x-hill.x,s.z-hill.z)>14)break;s=freeSpot(0);}
+  hill.x=s.x;hill.z=s.z;hill.until=time+40;hill.acc=0;hill.owner=-2;
+  hill.mesh.position.set(s.x,0,s.z);flow(s,hill.field);
+}
+function resetMode(){
+  if(!hill.mesh){
+    hill.mesh=new THREE.Group();
+    const mk=(geo,op)=>{const m=new THREE.MeshBasicMaterial({color:0xf3efe4,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide});hill.mats.push(m);const o=new THREE.Mesh(geo,m);hill.mesh.add(o);return o;};
+    const disc=mk(new THREE.CircleGeometry(hill.r,40),.2);disc.rotation.x=-Math.PI/2;disc.position.y=.05;
+    const ring=mk(new THREE.RingGeometry(hill.r-.3,hill.r,48),.85);ring.rotation.x=-Math.PI/2;ring.position.y=.07;
+    const beam=mk(new THREE.CylinderGeometry(.3,.3,40,8,1,true),.3);beam.position.y=20;
+    scene.add(hill.mesh);
+  }
+  hill.mesh.visible=mode==='koth';hill.x=hill.z=99;
+  if(mode==='koth')moveHill();
+  round.n=1;round.over=0;
+  wave.n=1;wave.spawned=0;wave.killed=0;wave.startAt=time+1.5;
+}
+function canRespawn(e){
+  if(mode==='elim')return false;
+  if(mode!=='surv')return true;
+  if(time<wave.startAt||wave.spawned>=waveQuota())return false;
+  let a=0;for(const o of enemies)if(o.alive)a++;
+  return a<Math.min(MAPS[mapIndex].count,2+wave.n);
+}
+function nextRound(){
+  round.over=0;round.n++;
+  for(const e of enemies)if(e.active){e.dying=0;spawnEnemy(e);}
+  respawn(sideSpot(0));player.yaw=-Math.PI/2;player.pitch=0;
+  feed('Round '+round.n+'. <span>Fight</span>');hud();
+}
+// runs every frame of a match: hill scoring, round ends and wave changes
+function updateMode(dt){
+  if(state==='won')return;
+  if(mode==='koth'){
+    if(time>=hill.until){moveHill();feed('The hill has <span>moved</span>');sfx.swap();}
+    let b=0,r=0;const me=state==='play'&&Math.hypot(player.pos.x-hill.x,player.pos.z-hill.z)<hill.r;
+    if(me)b++;
+    for(const e of enemies)if(e.alive&&Math.hypot(e.g.position.x-hill.x,e.g.position.z-hill.z)<hill.r){if(e.team)r++;else b++;}
+    const own=b&&r?2:b?0:r?1:3;
+    if(own!==hill.owner){hill.owner=own;for(const m of hill.mats)m.color.setHex(HILL_COL[own]);}
+    if(own<2){
+      hill.acc+=dt;
+      if(hill.acc>=1){
+        hill.acc-=1;teamScore[own]++;if(me&&own===0)blip(880,.05,.04);
+        if(teamScore[own]>=modeDef().goal){finish(null);return;}
+        hud();
+      }
+    }
+  }else if(mode==='elim'){
+    if(round.over){if(time>=round.over)nextRound();return;}
+    let b=state==='play'?1:0,r=0;
+    for(const e of enemies)if(e.alive){if(e.team)r++;else b++;}
+    if(!b||!r){
+      const w=b?0:1;teamScore[w]++;
+      if(teamScore[w]>=modeDef().goal){finish(null);return;}
+      round.over=time+3;feed((w?'Red':'Blue')+' takes round '+round.n+'. <span>'+teamScore[0]+' to '+teamScore[1]+'</span>');
+      if(w)tone('sawtooth',294,147,.5,.08);else{blip(659,.1,.08);setTimeout(()=>blip(880,.15,.08),110);}
+      hud();
+    }
+  }else if(mode==='surv'){
+    if(wave.killed>=waveQuota()){
+      wave.n++;wave.spawned=0;wave.killed=0;wave.startAt=time+4;
+      player.hp=Math.min(100,player.hp+40);
+      feed('Wave '+wave.n+' incoming. <span>+40 health</span>');blip(523,.1,.08);setTimeout(()=>blip(784,.18,.08),120);
+      hud();
+    }
+  }
+}
 function teamOf(t){return t===player?0:t.team;}
 function hostile(a,b){return teamOf(a)!==teamOf(b);}
 function posOf(t){return t===player?player.pos:t.g.position;}

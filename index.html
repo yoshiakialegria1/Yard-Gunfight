@@ -2,9 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Yard Gunfight</title>
-<meta name="claude:search" content="A first-person shooter played in the browser with mouse and keyboard. You pick a mode (gun game, free-for-all or team fight) and one of seven maps, or open a multiplayer room that friends join with a code; you start with a pistol, and every kill swaps your gun for the next one in a ladder of sixteen; a kill with the last gun wins. You can sprint, slide, crouch, dash and double jump. 3D arenas with grunt, runner and heavy bots that path-find, dodge and retreat, a knife as a second weapon, a scoreboard on Tab, synthesised sound effects and a looping western-style music track, a health bar, ammo counter and weapon ladder. Also known as gun game or arms race mode.">
+<meta name="claude:search" content="A first-person shooter played in the browser with mouse and keyboard, or on a phone or tablet with on-screen touch controls. You pick one of six modes (gun game, free-for-all, team fight, king of the hill, elimination or survival waves), a bot difficulty and one of ten maps, or open a multiplayer room that friends join with a code; you start with a pistol, and every kill swaps your gun for the next one in a ladder of twenty-two; a kill with the last gun wins. You can sprint, slide, crouch, dash, double jump, lean and climb onto crates, with recoil and bullet holes. 3D arenas with grunt, runner and heavy bots that path-find, dodge and retreat, a knife as a second weapon, a minimap radar, a scoreboard on Tab, synthesised sound effects and a looping western-style music track, a health bar, ammo counter and weapon ladder. Also known as gun game or arms race mode.">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 
@@ -16,10 +18,23 @@
   <div id="cross"><i></i><i></i><i></i><i></i></div>
   <div id="hit"></div>
   <div id="feed"></div>
+  <canvas id="mini" width="320" height="320" aria-hidden="true"></canvas>
   <div id="board" hidden><div class="box"><div class="lbl" id="btitle"></div><table id="btable"></table></div></div>
   <div class="box" id="ladder"><div class="lbl" id="ladlbl">Gun 1 of 9</div><div id="pips"></div></div>
   <div class="box" id="health"><div class="lbl">Health</div><div id="hpnum">100</div><div id="hpbar"><div id="hpfill"></div></div><div id="dashrow"><span class="lbl">Dash</span><div id="dashbar"><div id="dashfill"></div></div></div></div>
   <div class="box" id="gun"><div class="lbl">Weapon</div><div id="gname">Pistol</div><div id="ammo">12 <small>/ 12</small></div><div id="slots"><span id="slot1" class="on">1 Gun</span><span id="slot2">2 Knife</span></div></div>
+</div>
+<div id="touch">
+  <div id="stick"><i></i></div>
+  <button type="button" class="tb sm" id="t-pause" data-act="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg></button>
+  <button type="button" class="tb sm" id="t-board" data-act="board" aria-label="Scoreboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z"/></svg></button>
+  <button type="button" class="tb sm" id="t-swap" data-act="swap">Knife</button>
+  <button type="button" class="tb" id="t-dash" data-act="dash">Dash</button>
+  <button type="button" class="tb" id="t-reload" data-act="reload">Reload</button>
+  <button type="button" class="tb" id="t-aim" data-act="aim">Aim</button>
+  <button type="button" class="tb" id="t-crouch" data-act="crouch">Crouch</button>
+  <button type="button" class="tb" id="t-jump" data-act="jump">Jump</button>
+  <button type="button" class="tb" id="t-fire" data-act="fire" aria-label="Fire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2h2v6h-2zM11 16h2v6h-2zM2 11h6v2H2zM16 11h6v2h-6z"/><circle cx="12" cy="12" r="1.6"/></svg></button>
 </div>
 <div id="overlay" class="home">
   <div id="card">
@@ -35,9 +50,9 @@
         <button class="btn ghost" id="btn-how" type="button">How to play</button>
       </div>
       <ul class="facts">
-        <li><b id="f-guns">16</b> guns</li>
-        <li><b id="f-maps">7</b> maps</li>
-        <li><b id="f-modes">3</b> game modes</li>
+        <li><b id="f-guns">22</b> guns</li>
+        <li><b id="f-maps">10</b> maps</li>
+        <li><b id="f-modes">6</b> game modes</li>
         <li><b>8</b> players a room</li>
       </ul>
       <p id="homemsg" role="status"></p>
@@ -49,14 +64,27 @@
       <dl id="keys">
         <dt>Mouse</dt><dd>Aim. Left button fires, right button zooms.</dd>
         <dt>W A S D</dt><dd>Move. Hold Shift to sprint.</dd>
-        <dt>Space</dt><dd>Jump. Press again in the air for a double jump.</dd>
+        <dt>Space</dt><dd>Jump. Press again in the air for a double jump. Jump against crates and containers to climb onto them.</dd>
         <dt>C</dt><dd>Crouch. Press while sprinting to slide.</dd>
         <dt>Q</dt><dd>Dash in the direction you are moving.</dd>
+        <dt>Z / X</dt><dd>Lean left or right to peek round cover.</dd>
         <dt>1 / 2</dt><dd>Gun or knife. The mouse wheel also swaps. A stab from behind kills outright.</dd>
         <dt>Tab</dt><dd>Hold to see the scoreboard.</dd>
+        <dt>Minimap</dt><dd>You are the yellow arrow, team-mates are blue. Enemies show in red when they are close or have just fired.</dd>
         <dt>R</dt><dd>Reload. Esc opens the pause menu.</dd>
         <dt>M / N</dt><dd>M turns the music on or off. N mutes everything. <span id="snd"></span></dd>
       </dl>
+      <dl id="keys-touch">
+        <dt>Left thumb</dt><dd>Touch and drag anywhere on the left to move. Push the stick far out to sprint.</dd>
+        <dt>Right thumb</dt><dd>Drag anywhere on the right to aim. You can keep dragging while you hold Fire.</dd>
+        <dt>Fire / Aim</dt><dd>Hold Fire to shoot. Aim zooms in until you tap it again.</dd>
+        <dt>Jump</dt><dd>Tap again in the air for a double jump.</dd>
+        <dt>Crouch</dt><dd>Hold to crouch. Tap while sprinting to slide.</dd>
+        <dt>Dash</dt><dd>Dash the way you are moving. The button dims while it recharges.</dd>
+        <dt>Knife</dt><dd>Swaps between your gun and the knife. A stab from behind kills outright.</dd>
+        <dt>Top left</dt><dd>Pause and scoreboard. The gun reloads itself when it runs dry, or tap Reload.</dd>
+      </dl>
+      <p id="note-touch">Plays best with the phone held sideways.</p>
       <p id="note">Needs a mouse and keyboard. If the mouse does not lock to the game, the arrow keys also turn you.</p>
       <div class="actions"><button class="btn" id="btn-how-back" type="button">Back</button></div>
     </section>
@@ -66,6 +94,7 @@
       <p class="kicker" id="modestep">Step 1 of 2</p>
       <h1>Choose a game mode</h1>
       <div id="modes" role="group" aria-label="Choose a game mode"></div>
+      <div id="diffrow"><span class="lbl">Bot difficulty</span><div id="diffs" role="group" aria-label="Choose bot difficulty"></div></div>
       <div class="actions">
         <button class="btn" id="btn-mode-back" type="button">Back</button>
         <button class="btn primary" id="btn-mode-next" type="button">Next: choose a map</button>
@@ -159,6 +188,7 @@
 <script src="combat.js"></script>
 <script src="net.js"></script>
 <script src="game.js"></script>
+<script src="touch.js"></script>
 <script src="loop.js"></script>
 
 </body>

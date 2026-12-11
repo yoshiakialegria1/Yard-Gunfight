@@ -65,6 +65,7 @@ const sfx={
   slide(){hiss('bandpass',2200,350,.75,.16);},
   swing(){hiss('bandpass',900,3600,.14,.16);},
   stab(){hiss('lowpass',1400,200,.1,.3);tone('sine',140,60,.1,.2);},
+  mantle(){hiss('lowpass',520,200,.14,.14);tone('sine',140,230,.12,.05);},
   dash(){hiss('bandpass',500,3200,.22,.18);tone('sine',300,700,.15,.04);},
   reload(time){
     hiss('highpass',2500,2000,.04,.18);tone('square',900,500,.04,.04);              // mag out

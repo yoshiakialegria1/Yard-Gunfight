@@ -82,6 +82,7 @@ function buildGun(g){
     box(T*.95,T*1.2,.03,dark,0,-.045,z0+.29,-.12);           // butt pad
     box(T*1.03,T*.35,L*.12,steel,0,.02,z0-L*.2);             // ejection port
     if(g.auto)box(T*.6,.17,.09,dark,0,-.13,-L*.22);
+    if(g.mag===2){cyl(T*.3,L*.65,steel,T*.33,.035,zf+L*.3);box(T*.9,.02,.03,steel,T*.16,.075,zf+L*.1);}   // second barrel
     cyl(.012,.015,steel,0,.075,zf+.02);                      // bead sight
     grip(fur);tip=zf-.03;tipY=.035;break;}
   case 'rifle':
@@ -146,6 +147,13 @@ function buildGun(g){
     box(.12,.16,.14,M(0x4b5a36,.8,.1),-.11,-.12,z0-L*.15);    // ammo box
     for(let i=0;i<3;i++)box(.022,.022,.03,M(0xc9a23a,.3,.9),-.07+i*.012,-.03+i*.012,z0-L*.15);
     box(T*.4,.13,.06,dark,0,-.14,.06,.3);tip=zf-.02;tipY=-.02;break;
+  case 'flame':
+    cyl(T*.55,L*.42,body,0,-.03,z0-L*.1);cyl(T*.56,.03,steel,0,-.03,z0-L*.2);cyl(T*.56,.03,steel,0,-.03,z0);   // fuel tank and bands
+    cyl(T*.3,L*.3,M(0xc9a23a,.4,.8),T*.5,-.1,z0-L*.1);                                                          // small pressure bottle
+    cyl(T*.2,L*.6,steel,0,.04,zf+L*.3);cyl(T*.34,.1,dark,0,.04,zf+.03,T*.24);                                   // lance and nozzle
+    box(.02,.02,.06,M(0xffb040,.4,0,0xff7a1a),0,.085,zf+.02);                                                   // pilot light
+    box(.012,.012,L*.4,dark,-T*.35,-.0,zf+L*.45);box(T*.5,T*.8,.22,dark,0,-.01,z0+.11);
+    box(.05,.12,.05,dark,0,-.1,zf+L*.35);grip();tip=zf-.03;tipY=.04;break;
   case 'rail':{
     const glow=M(0x0c2a36,.4,.5,0x19c8ff);
     box(T*.9,T*1.2,L*.4,body,0,0,z0-L*.2);
