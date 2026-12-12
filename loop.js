@@ -48,7 +48,7 @@ function updatePlayer(dt){
     let sp=0,tx=0,tz=0;
     if(d){
       const run=(keys.ShiftLeft||keys.ShiftRight)&&!zooming&&!player.crouch;
-      sp=(player.crouch?3.2:run?9.5:6.5)*(player.knife?1.12:1)*(player.lean?1-Math.abs(player.lean)*.3:1);
+      sp=(player.crouch?3.2:run?9.5:6.5)*(player.knife?1.12:GUNS[player.level].mob)*(player.lean?1-Math.abs(player.lean)*.3:1);
       tx=d[0]*sp;tz=d[1]*sp;player.sprinting=run;
     }
     // head for the speed you are asking for, at a limited rate
@@ -111,7 +111,7 @@ function updateEnemies(dt){
       else if(e.active&&time>=e.respawn&&state!=='won'&&canRespawn(e))spawnEnemy(e);
       continue;
     }
-    const T=e.T, p=e.g.position, D=hostile(player,e)?DIFF:DIFFS[1];
+    const T=e.T, P=e.P, p=e.g.position, D=hostile(player,e)?DIFF:DIFFS[1];
     if(e.flashT>0){e.flashT-=dt;const c=e.flashT>0?0x777777:0;for(const m of e.mats)m.emissive.setHex(c);}
     // choose who to fight: the nearest opponent, with a strong preference for one in view
     e.pickT-=dt;
@@ -121,7 +121,13 @@ function updateEnemies(dt){
     const isP=t===player, tp=posOf(t), fld=isP?navDist:t.field;
     const dx=tp.x-p.x, dz=tp.z-p.z, dist=Math.hypot(dx,dz)||1, nx=dx/dist, nz=dz/dist;
     const sees=canSee(e,t);
+    if(sees&&e.seen<=0){   // just spotted them: call it out to team-mates close by
+      for(const o of enemies){if(o===e||!o.alive||o.remote||o.team!==e.team||o.seen>0)continue;if(Math.hypot(o.g.position.x-p.x,o.g.position.z-p.z)<20){o.tgt=t;o.pickT=1.5;}}
+    }
+    if(!sees&&e.seen>0&&P===PATTERNS.ambusher)e.waitT=4;   // lost them: an ambusher sits tight for a while
     e.seen=sees?e.seen+dt:Math.max(0,e.seen-dt*2);
+    if(e.rel>0)e.rel-=dt;if(e.hideT>0)e.hideT-=dt;if(e.flankT>0)e.flankT-=dt;if(e.flankCd>0)e.flankCd-=dt;
+    if(P===PATTERNS.flanker&&e.flankT<=0&&e.flankCd<=0&&dist>10&&!e.flee)planFlank(e,tp);
     // badly hurt bots break line of sight, recover, then come back
     if(e.fleeCd>0)e.fleeCd-=dt;
     if(!e.flee&&T.flees&&e.hp<e.maxHp*.4&&e.fleeCd<=0){e.flee=true;e.fleeT=0;}
@@ -133,15 +139,25 @@ function updateEnemies(dt){
     e.dodgeCd-=dt;
     if(sees&&e.dodgeCd<=0&&(isP?-(tmpD.x*nx+tmpD.z*nz)>.985:Math.random()<.02)){e.strafe=-e.strafe;e.strafeT=.5+Math.random()*.6;e.dodgeCd=(.5+Math.random()*.7)/D.dodge;}
     e.strafeT-=dt;if(e.strafeT<=0){e.strafe=Math.random()<.5?-1:1;e.strafeT=.8+Math.random()*1.6;}
-    let mx=0,mz=0,d=null;
+    let mx=0,mz=0,d=null,hold=1;
     if(e.stuck>0){e.stuck-=dt;mx=-nz*e.side;mz=nx*e.side;}
-    else if(e.flee){if(sees){d=fld?navDir(p,true,fld):null;if(d){mx=d[0];mz=d[1];}else{mx=-nx;mz=-nz;}}}
+    else if(e.flee||e.rel>0||e.hideT>0){if(sees){d=fld?navDir(p,true,fld):null;if(d){mx=d[0];mz=d[1];}else{mx=-nx;mz=-nz;}}}   // hurt, reloading or ducking back: get out of sight
     else if(mode==='koth'&&Math.hypot(p.x-hill.x,p.z-hill.z)>hill.r*.7&&(!sees||e.obj)){d=navDir(p,false,hill.field);if(d){mx=d[0];mz=d[1];}else{mx=hill.x-p.x;mz=hill.z-p.z;}}
     else if(mode==='koth'&&!sees){}
-    else if(!sees||dist>T.far){d=fld?navDir(p,false,fld):null;if(d){mx=d[0];mz=d[1];}else{mx=nx;mz=nz;}}
-    else if(dist<T.near){mx=-nx*.6-nz*e.strafe;mz=-nz*.6+nx*e.strafe;}
+    else if(e.flankT>0&&!(sees&&dist<9)){   // flanker on its way round
+      if(Math.hypot(p.x-e.fx,p.z-e.fz)<2.5)e.flankT=0;
+      else{d=navDir(p,false,e.ff);if(d){mx=d[0];mz=d[1];}else e.flankT=0;}
+    }
+    else if(e.waitT>0&&!sees&&dist>9){e.waitT-=dt;}            // ambusher holding still
+    else if(!sees||dist>P.far){
+      d=fld?navDir(p,false,fld):null;if(d){mx=d[0];mz=d[1];}else{mx=nx;mz=nz;}
+      if(sees&&P===PATTERNS.rusher){mx+=-nz*e.strafe*.7;mz+=nx*e.strafe*.7;}   // zig-zag on the way in
+    }
+    else if(dist<P.near){mx=-nx*.6-nz*e.strafe;mz=-nz*.6+nx*e.strafe;}
+    else if(P===PATTERNS.sniper){hold=.25;mx=-nz*e.strafe;mz=nx*e.strafe;}      // snipers barely move while they aim
+    else if(P===PATTERNS.gunner){hold=.45;mx=-nz*e.strafe;mz=nx*e.strafe;}
     else{mx=-nz*e.strafe+nx*T.push;mz=nx*e.strafe+nz*T.push;}
-    const want=Math.hypot(mx,mz), ml=want||1, sp=T.speed*D.speed*e.spdMul*(e.flee?1.15:1), ox=p.x, oz=p.z;
+    const want=Math.hypot(mx,mz), ml=want||1, sp=T.speed*P.speed*hold*D.speed*e.spdMul*(e.flee?1.15:1), ox=p.x, oz=p.z;
     p.x+=mx/ml*sp*dt;p.z+=mz/ml*sp*dt;
     for(const o of enemies){if(o===e||!o.alive)continue;const ex=p.x-o.g.position.x,ez=p.z-o.g.position.z,ed=Math.hypot(ex,ez);if(ed<1.2&&ed>.001){p.x+=ex/ed*(1.2-ed)*.5;p.z+=ez/ed*(1.2-ed)*.5;}}
     collide(p,.5*e.s);
@@ -151,25 +167,31 @@ function updateEnemies(dt){
     {let da=Math.atan2(dx,dz)-e.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));e.g.rotation.y+=da*Math.min(1,dt*10);}   // turn, don't snap
     // short bursts; aim tightens the longer they keep the target in view
     e.fire-=dt;
-    if(sees&&e.seen>D.react&&e.fire<=0){
-      e.burstLeft--;
-      if(e.burstLeft>0)e.fire=.12;else{e.burstLeft=T.burst;e.fire=(T.rate[0]+Math.random()*T.rate[1])*D.pause;}
+    if(sees&&e.seen>D.react*P.react&&e.fire<=0&&e.rel<=0&&e.hideT<=0){
+      e.burstLeft--;e.mag--;
+      if(e.burstLeft>0)e.fire=.12;
+      else{
+        e.burstLeft=botBurst(e);e.fire=(T.rate[0]+Math.random()*T.rate[1])*D.pause*P.pause;
+        if(P===PATTERNS.skirmisher&&dist>5)e.hideT=.7+Math.random()*.4;   // burst done: duck away
+      }
+      if(e.mag<=0){e.mag=botMag(e);e.rel=1.3;e.burstLeft=botBurst(e);}      // empty: reload out of sight
       const motion=isP?(evade?.45:moving?.75:1)*(player.crouch?.85:1):.8;
       const lean=isP&&player.lean?.85:1;
-      const chance=Math.min(.92,Math.max(.08,Math.min(.55,.62-dist*.013))*(.6+Math.min(e.seen,2)*.25)*motion*lean*T.acc*D.acc);
+      const snipe=P===PATTERNS.sniper;
+      const chance=Math.min(.92,Math.max(.08,snipe?.5:Math.min(.55,.62-dist*.013))*(.6+Math.min(e.seen,2)*.25)*motion*lean*T.acc*P.acc*D.acc);
       const hit=Math.random()<chance;
       tmpA.set(p.x+nx*1.2*e.s,1.22*e.s,p.z+nz*1.2*e.s);
       aimPoint(t,tmpB);tmpB.y-=.3;
       if(!hit){tmpB.x+=(Math.random()-.5)*2.4;tmpB.y+=(Math.random()-.2)*1.6;tmpB.z+=(Math.random()-.5)*2.4;}
-      e.lastShot=time;tracer(tmpA,tmpB,e.team===0?0x7fc4ff:0xff7a5c);puff(tmpA,0xffc27a,.14,.05);
+      e.lastShot=time;tracer(tmpA,tmpB,snipe?0xffffff:e.team===0?0x7fc4ff:0xff7a5c,snipe?.3:undefined);puff(tmpA,0xffc27a,.14,.05);
       const pd=Math.hypot(player.pos.x-p.x,player.pos.z-p.z);
       if(pd<38)bang(1.1,Math.max(.012,.12-pd*.003),.08);
       if(hit){
-        const dmg=(T.dmg[0]+Math.random()*T.dmg[1])*(isP?D.dmg:1);
+        const dmg=(T.dmg[0]+Math.random()*T.dmg[1])*P.dmg*(isP?D.dmg:1);
         if(isP)hurtPlayer(dmg,e);else botHit(t,dmg*1.8,e);
         if(state==='won')return;
       }
-    }else if(!sees&&e.burstLeft<T.burst){e.burstLeft=T.burst;}
+    }else if(!sees&&e.burstLeft<botBurst(e)){e.burstLeft=botBurst(e);}
   }
 }
 function updateRockets(dt){
@@ -280,7 +302,7 @@ function selectDiff(id){
   placeEnemies();sfx.ui();
   DIFFS.forEach(X=>$('diff-'+X.id).setAttribute('aria-pressed',X===DIFF?'true':'false'));
 }
-equip(0);
+equip(loadout);
 selectMap(0);
 drawMini();
 soundNote();

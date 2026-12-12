@@ -342,3 +342,17 @@ body.touch #dmgdir i{left:-50px;top:-110px;width:100px}
 /* reload progress under the crosshair */
 #rld{position:absolute;left:50%;top:calc(50% + 34px);width:64px;height:4px;transform:translateX(-50%);background:rgba(10,15,18,.6);border:1px solid var(--line);opacity:0;transition:opacity .12s}
 #rldfill{height:100%;width:0;background:var(--accent)}
+
+/* weapon screen */
+#guns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 18px}
+.map.gun{padding:8px 10px;gap:3px}
+.map.gun strong{font-size:13.5px}
+.map.gun em{font-size:10px;letter-spacing:.08em}
+.bars{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 8px;margin-top:5px}
+.bars span{font:500 10px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);flex:none}
+.bars i{display:block;height:4px;background:linear-gradient(90deg,var(--ink) var(--v),rgba(255,255,255,.13) var(--v))}
+.map.gun[aria-pressed="true"] .bars i{background:linear-gradient(90deg,var(--accent) var(--v),rgba(255,255,255,.13) var(--v))}
+#overlay.gun #card{max-width:980px}
+@media (max-width:900px){#guns{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:640px){#guns{grid-template-columns:repeat(2,1fr)}}
+#scr-lobby .setrow .lbl{width:64px}

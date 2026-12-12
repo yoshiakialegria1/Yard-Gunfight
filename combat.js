@@ -34,17 +34,13 @@ function credit(by,head){
   if(state==='won')return;
   if(by===player){
     player.kills++;
-    if(mode==='gun'){
-      if(player.level>=GUNS.length-1){finish(player);return;}
-      equip(player.level+1);
-    }else{
-      if(mode==='team')teamScore[0]++;
-      equip((player.level+1)%GUNS.length);
-    }
+    if(mode==='team')teamScore[0]++;
     blip(660,.09,.08);setTimeout(()=>blip(990,.12,.08),90);
-    feed(killWord(head)+'New gun: <span>'+GUNS[player.level].name+'</span>');
+    feed(killWord(head)+'<span>'+player.kills+(player.kills===1?' kill':' kills')+'</span>');
+    if(mode==='gun'&&player.kills>=GUN_GOAL){finish(player);return;}
   }else if(by){
     by.kills++;if(mode==='team')teamScore[by.team?1:0]++;
+    if(mode==='gun'&&player.deaths>=GUN_LIVES){finish(by);return;}   // out of lives
   }
   if(mode==='ffa'&&by&&(by===player?player.kills:by.kills)>=FFA_GOAL){finish(by);return;}
   if(mode==='team'&&(teamScore[0]>=TEAM_GOAL||teamScore[1]>=TEAM_GOAL)){finish(by);return;}
@@ -64,7 +60,7 @@ function fire(follow){
   const g=GUNS[player.level];
   if(player.reloading>0||(!follow&&player.cool>0))return;
   if(player.ammo<=0){player.burstLeft=0;reload();return;}
-  player.ammo--;player.cool=g.rate;vmKick=Math.min(1,vmKick+g.kick*8);
+  player.ammo--;player.cool=g.rate;player.noiseT=time;vmKick=Math.min(1,vmKick+g.kick*8);
   if(g.burst&&!follow){player.burstLeft=g.burst-1;player.burstT=.07;}
   // recoil climbs while you fire and settles back when you stop
   if(!reduced){player.recoil=Math.min(.3,player.recoil+g.kick*.45);player.recoilYaw+=(Math.random()-.5)*g.kick*.35;}
@@ -148,7 +144,7 @@ function knifeAttack(){
     const back=Math.sin(best.g.rotation.y)*dir.x+Math.cos(best.g.rotation.y)*dir.z>.3;
     sfx.stab();tmpB.set(best.g.position.x,1.2*best.s,best.g.position.z);puff(tmpB,0xffe9c0,.18,.12);
     hurtEnemy(best,back?999:90,false);
-    if(back&&state==='play'&&!best.remote)feed('Backstab. New gun: <span>'+GUNS[player.level].name+'</span>');
+    if(back&&state==='play'&&!best.remote)feed('Backstab. <span>'+player.kills+(player.kills===1?' kill':' kills')+'</span>');
   }else{
     ray.set(origin,dir);ray.far=2.2;const h=ray.intersectObjects(solids,false);
     if(h.length){puff(h[0].point,0xfff1c2,.07,.1);tone('square',2400,1800,.04,.05);}
