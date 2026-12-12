@@ -129,7 +129,7 @@ function pause(){
   pausedFrom=state;state='paused';clearInput();
   $('ptext').textContent=net.on?'The match carries on without you while this menu is open.':'Take a breath. Your match is waiting.';
   $('btn-quit').textContent=net.on?'Leave room':'Main menu';
-  $('phead').textContent=boardTitle();drawBoard($('ptable'));
+  settingsUI();$('phead').textContent=boardTitle();drawBoard($('ptable'));
   show('pause');unlockMouse();
 }
 function resume(){
@@ -244,9 +244,9 @@ document.addEventListener('pointerlockchange',()=>{
 document.addEventListener('pointerlockerror',()=>{fallback=true;});
 document.addEventListener('mousemove',e=>{
   if(document.pointerLockElement!==canvas||state!=='play')return;
-  const s=.0022*(zooming&&!player.knife?camera.fov/75:1);
-  player.yaw-=e.movementX*s;
-  player.pitch=Math.max(-1.45,Math.min(1.45,player.pitch-e.movementY*s));
+  const s=.0022*sens*(zooming&&!player.knife?camera.fov/75:1), lim=v=>Math.max(-350,Math.min(350,v));   // the limit drops the odd wild jump some browsers send
+  player.yaw-=lim(e.movementX)*s;
+  player.pitch=Math.max(-1.45,Math.min(1.45,player.pitch-lim(e.movementY)*s));
 });
 canvas.addEventListener('mousedown',e=>{
   if(state!=='play'&&state!=='dead')return;
@@ -278,6 +278,7 @@ document.addEventListener('keydown',e=>{
   else if(e.code==='KeyC')startSlide();
   else if(e.code==='KeyQ')dash();
   else if(e.code==='KeyR')reload();
+  else if(e.code==='KeyV')setView(!tpView);
   else if(e.code==='Digit1')setKnife(false);
   else if(e.code==='Digit2')setKnife(true);
 });

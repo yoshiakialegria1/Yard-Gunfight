@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Yard Gunfight</title>
-<meta name="claude:search" content="A first-person shooter played in the browser with mouse and keyboard, or on a phone or tablet with on-screen touch controls. You pick one of six modes (gun game, free-for-all, team fight, king of the hill, elimination or survival waves), a bot difficulty and one of ten maps, or open a multiplayer room that friends join with a code; you start with a pistol, and every kill swaps your gun for the next one in a ladder of twenty-two; a kill with the last gun wins. You can sprint, slide, crouch, dash, double jump, lean and climb onto crates, with recoil and bullet holes. 3D arenas with grunt, runner and heavy bots that path-find, dodge and retreat, a knife as a second weapon, a minimap radar, a scoreboard on Tab, synthesised sound effects and a looping western-style music track, a health bar, ammo counter and weapon ladder. Also known as gun game or arms race mode.">
+<meta name="claude:search" content="A first-person shooter played in the browser with mouse and keyboard, or on a phone or tablet with on-screen touch controls. You pick one of six modes (gun game, free-for-all, team fight, king of the hill, elimination or survival waves), a bot difficulty and one of ten maps, or open a multiplayer room that friends join with a code; you start with a pistol, and every kill swaps your gun for the next one in a ladder of twenty-two; a kill with the last gun wins. You can switch between first-person and third-person view, sprint, slide, crouch, dash, double jump, lean and climb onto crates, with recoil, bullet holes, damage numbers and health packs. 3D arenas with grunt, runner and heavy bots that path-find, dodge and retreat, a knife as a second weapon, a minimap radar, a scoreboard on Tab, synthesised sound effects and a looping western-style music track, a health bar, ammo counter and weapon ladder. Also known as gun game or arms race mode.">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 
@@ -17,6 +17,7 @@
   <div id="hurt"></div>
   <div id="cross"><i></i><i></i><i></i><i></i></div>
   <div id="hit"></div>
+  <div id="dmgdir"><i></i></div>
   <div id="feed"></div>
   <canvas id="mini" width="320" height="320" aria-hidden="true"></canvas>
   <div id="board" hidden><div class="box"><div class="lbl" id="btitle"></div><table id="btable"></table></div></div>
@@ -28,6 +29,7 @@
   <div id="stick"><i></i></div>
   <button type="button" class="tb sm" id="t-pause" data-act="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg></button>
   <button type="button" class="tb sm" id="t-board" data-act="board" aria-label="Scoreboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z"/></svg></button>
+  <button type="button" class="tb sm" id="t-view" data-act="view">View</button>
   <button type="button" class="tb sm" id="t-swap" data-act="swap">Knife</button>
   <button type="button" class="tb" id="t-dash" data-act="dash">Dash</button>
   <button type="button" class="tb" id="t-reload" data-act="reload">Reload</button>
@@ -69,6 +71,7 @@
         <dt>Q</dt><dd>Dash in the direction you are moving.</dd>
         <dt>Z / X</dt><dd>Lean left or right to peek round cover.</dd>
         <dt>1 / 2</dt><dd>Gun or knife. The mouse wheel also swaps. A stab from behind kills outright.</dd>
+        <dt>V</dt><dd>Switch between first-person and third-person view.</dd>
         <dt>Tab</dt><dd>Hold to see the scoreboard.</dd>
         <dt>Minimap</dt><dd>You are the yellow arrow, team-mates are blue. Enemies show in red when they are close or have just fired.</dd>
         <dt>R</dt><dd>Reload. Esc opens the pause menu.</dd>
@@ -82,7 +85,7 @@
         <dt>Crouch</dt><dd>Hold to crouch. Tap while sprinting to slide.</dd>
         <dt>Dash</dt><dd>Dash the way you are moving. The button dims while it recharges.</dd>
         <dt>Knife</dt><dd>Swaps between your gun and the knife. A stab from behind kills outright.</dd>
-        <dt>Top left</dt><dd>Pause and scoreboard. The gun reloads itself when it runs dry, or tap Reload.</dd>
+        <dt>Top left</dt><dd>Pause, scoreboard and View, which switches between first and third person. The gun reloads itself when it runs dry, or tap Reload.</dd>
       </dl>
       <p id="note-touch">Plays best with the phone held sideways.</p>
       <p id="note">Needs a mouse and keyboard. If the mouse does not lock to the game, the arrow keys also turn you.</p>
@@ -156,6 +159,8 @@
     <section class="screen" id="scr-pause" hidden>
       <h1>Paused</h1>
       <p id="ptext"></p>
+      <div class="setrow"><span class="lbl">View</span><strong id="pview"></strong><button class="btn small" id="btn-view" type="button">Switch</button></div>
+      <div class="setrow"><label class="lbl" for="sens">Look speed</label><input id="sens" type="range" min="0.3" max="3" step="0.1"><strong id="sensv"></strong></div>
       <div class="oboard"><div class="lbl ohead" id="phead"></div><table class="otable" id="ptable"></table></div>
       <div class="actions">
         <button class="btn" id="btn-quit" type="button">Main menu</button>
@@ -186,6 +191,7 @@
 <script src="bots.js"></script>
 <script src="hud.js"></script>
 <script src="combat.js"></script>
+<script src="view.js"></script>
 <script src="net.js"></script>
 <script src="game.js"></script>
 <script src="touch.js"></script>

@@ -57,7 +57,7 @@ function updatePlayer(dt){
   player.vy-=20*dt;player.pos.y+=player.vy*dt;
   const gy=groundAt(player.pos.x,player.pos.z,y0);
   if(player.pos.y<=gy){
-    if(player.vy<-5)sfx.land();
+    if(player.vy<-5){sfx.land();if(!reduced)camDip=Math.min(.3,-player.vy*.018);}
     player.pos.y=gy;player.vy=0;player.jumps=0;player.onGround=true;
   }else player.onGround=false;
   const ledge=collidePlayer(player.pos,.55);
@@ -132,7 +132,7 @@ function updateEnemies(dt){
     const moved=Math.hypot(p.x-ox,p.z-oz);
     if(want>.01&&moved<sp*dt*.35&&e.stuck<=0){e.stuck=.5+Math.random()*.5;e.side=Math.random()<.5?-1:1;}
     e.walk+=moved*4/e.s;e.legL.rotation.x=Math.sin(e.walk)*.6;e.legR.rotation.x=-Math.sin(e.walk)*.6;
-    e.g.rotation.y=Math.atan2(dx,dz);
+    {let da=Math.atan2(dx,dz)-e.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));e.g.rotation.y+=da*Math.min(1,dt*10);}   // turn, don't snap
     // short bursts; aim tightens the longer they keep the target in view
     e.fire-=dt;
     if(sees&&e.seen>D.react&&e.fire<=0){
@@ -190,9 +190,14 @@ function updateFx(dt){
 function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(sun.castShadow&&state==='play'&&slowN<150){   // slow computer: drop the shadows and keep the frame rate
+  if(state==='play'&&slowStage<2){   // slow computer: first drop the shadows, then the resolution, to keep the frame rate
     slowT+=dt;slowN++;
-    if(slowN===150&&slowT/150>.03){sun.castShadow=false;feed('Shadows off <span>for speed</span>');}
+    if(slowN>=150){
+      const slow=slowT/slowN>.03;
+      if(slow&&slowStage===0&&sun.castShadow){sun.castShadow=false;feed('Shadows off <span>for speed</span>');}
+      else if(slow&&renderer.getPixelRatio()>1){renderer.setPixelRatio(1);resize();}
+      slowStage=slow?slowStage+1:2;slowT=0;slowN=0;
+    }
   }
   if(state==='play'||state==='dead'){
     time+=dt;
@@ -217,8 +222,9 @@ function frame(now){
   if(state==='menu'){   // menus: a slow fly-around of the chosen map
     if(!reduced)menuA+=dt*.1;
     const cy=MAPS[mapIndex].camY||13;camera.position.set(Math.sin(menuA)*25,cy,Math.cos(menuA)*25);camera.lookAt(0,cy>10?1.5:2.5,0);
-  }else{
-    camera.position.set(player.pos.x+Math.cos(player.yaw)*lean*.45,player.pos.y+(state==='dead'?.5:player.eyeH)+bobY,player.pos.z-Math.sin(player.yaw)*lean*.45);
+  }else if(tpView)tpCamera(dt);
+  else{
+    camera.position.set(player.pos.x+Math.cos(player.yaw)*lean*.45,player.pos.y+(state==='dead'?.5:player.eyeH)+bobY-camDip,player.pos.z-Math.sin(player.yaw)*lean*.45);
     camera.rotation.set(player.pitch+player.recoil,player.yaw+player.recoilYaw,state==='dead'?.5:-lean*.13+(sliding&&!reduced?.06:0));
   }
   // the gun lags a little behind fast turns
@@ -226,7 +232,7 @@ function frame(now){
   lastYaw=player.yaw;lastPitch=player.pitch;swayX+=(swT-swayX)*Math.min(1,dt*9);swayY+=(spT-swayY)*Math.min(1,dt*9);
   $('cross').style.transform='translate(-50%,-50%) scale('+(1+player.bloom*.9+(player.sprinting?.5:0)+(player.onGround?0:.4)).toFixed(2)+')';
   $('dashfill').style.width=(1-Math.max(0,player.dashCd)/2.5)*100+'%';
-  const fovT=(zooming&&!player.knife&&state==='play'?g.zoom:75)+((sliding||player.dashT>0)&&!reduced?8:0);
+  const fovT=(zooming&&!player.knife&&state==='play'?(tpView?Math.max(g.zoom,40):g.zoom):75)+((sliding||player.dashT>0)&&!reduced?8:0);
   if(Math.abs(camera.fov-fovT)>.1){camera.fov+=(fovT-camera.fov)*Math.min(1,dt*14);camera.updateProjectionMatrix();}
   // gun pose
   vmKick=Math.max(0,vmKick-dt*6);vmSwap=Math.max(0,vmSwap-dt*4);vmSwing=Math.max(0,vmSwing-dt*4.5);
@@ -239,8 +245,9 @@ function frame(now){
   vm.rotation.set(vmKick*.18-rl*.9-vmSwap*.8-swayY*1.2,swayX*1.6,rl*.3-swayX*1.2);
   vm.position.x+=swayX;vm.position.y-=swayY+(player.sprinting&&!zooming?.05:0);if(player.sprinting&&!zooming)vm.rotation.y+=.25;
   if(player.knife){vm.rotation.x+=-.15-vmSwing*.7;vm.rotation.y+=.5-vmSwing*1.7;vm.rotation.z+=.35;vm.position.x-=vmSwing*.24;}
-  vm.visible=state!=='dead'&&state!=='menu'&&(player.knife||!(zooming&&g.zoom<30));
+  vm.visible=!tpView&&state!=='dead'&&state!=='menu'&&(player.knife||!(zooming&&g.zoom<30));
   $('cross').style.opacity=state==='play'?1:0;
+  viewFrame(dt);
   if(touchUI)touchFrame();
   renderer.render(scene,camera);
 }

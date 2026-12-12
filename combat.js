@@ -15,6 +15,7 @@ function killBot(e,by,head){
 }
 function hurtEnemy(e,amount,head){   // the player hits a bot
   if(!e.alive)return;
+  dmgNum(e,amount,head);
   if(e.remote){   // another player: they take the damage on their own screen
     e.flashT=.08;hitMark(head);blip(head?1500:900,.05,.05);if(head)sfx.ding();
     netSend({t:'hit',to:e.netId,dmg:Math.round(amount)});return;
@@ -41,7 +42,7 @@ function credit(by,head){
       equip((player.level+1)%GUNS.length);
     }
     blip(660,.09,.08);setTimeout(()=>blip(990,.12,.08),90);
-    feed((head?'Headshot. ':'Kill. ')+'New gun: <span>'+GUNS[player.level].name+'</span>');
+    feed(killWord(head)+'New gun: <span>'+GUNS[player.level].name+'</span>');
   }else if(by){
     by.kills++;if(mode==='team')teamScore[by.team?1:0]++;
   }
@@ -71,24 +72,28 @@ function fire(follow){
   if(g.pierce)sfx.rail();
   if(g.pellets>1&&!g.auto&&!g.nopump)sfx.pump();
   flash.visible=true;flashT=.05;
-  if(!g.rocket&&!g.pierce&&!g.flame&&!g.tracer)shell(g);
+  if(!g.rocket&&!g.pierce&&!g.flame&&!g.tracer&&!tpView)shell(g);
   const from=new THREE.Vector3();muzzle.getWorldPosition(from);
   const origin=new THREE.Vector3();camera.getWorldPosition(origin);
+  const targets=solids.slice();for(const e of enemies)if(e.alive&&hostile(player,e))targets.push(...e.parts);
+  targets.push(floor);
+  const camO=origin.clone();
+  if(tpView){origin.copy(eye());tpMuzzle(from);puff(from,0xffd27a,.13,.05);}
   if(g.rocket){
     const dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+    if(tpView)tpAim(camO,origin,dir,targets);
     const m=g.grav?new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),new THREE.MeshBasicMaterial({color:0x2e3a22}))
                   :new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.5,8),new THREE.MeshBasicMaterial({color:0xffe2a0}));
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);m.position.copy(origin).addScaledVector(dir,.8);
     const vel=dir.clone().multiplyScalar(g.speed||42);if(g.grav)vel.y+=3;
     scene.add(m);rockets.push({m,vel,grav:g.grav||0,g,life:4});
   }else{
-    const targets=solids.slice();for(const e of enemies)if(e.alive&&hostile(player,e))targets.push(...e.parts);
-    targets.push(floor);
     // spread grows with sustained fire, movement, sprinting and being in the air
     const sp=(g.spread+player.bloom*.022)*(zooming?.5:1)*(moving?1.5:1)*(player.sprinting?1.6:1)*(player.onGround?1:1.8)*(player.crouch?.6:1);
     player.bloom=Math.min(1,player.bloom+(g.auto?.1:.3));
     for(let i=0;i<g.pellets;i++){
       const dir=new THREE.Vector3((Math.random()-.5)*2*sp,(Math.random()-.5)*2*sp,-1).normalize().applyQuaternion(camera.quaternion);
+      if(tpView)tpAim(camO,origin,dir,targets);
       ray.set(origin,dir);ray.far=g.range||150;
       const hits=ray.intersectObjects(targets,false);
       if(g.pierce){ // goes through every enemy in the line, stops at the first wall
@@ -128,6 +133,7 @@ function knifeAttack(){
   if(player.cool>0)return;
   player.cool=.45;vmSwing=1;sfx.swing();
   const origin=new THREE.Vector3(),dir=new THREE.Vector3();camera.getWorldPosition(origin);camera.getWorldDirection(dir);
+  if(tpView)origin.copy(eye());
   let best=null,bd=3;
   for(const e of enemies){
     if(!e.alive||!hostile(player,e))continue;
@@ -155,7 +161,7 @@ function reload(){
 }
 function hurtPlayer(d,by){
   if(state!=='play')return;
-  player.hp-=d;player.lastHurt=time;if(player.hp>0)sfx.hurt();else sfx.die();$('hurt').style.opacity=Math.min(1,.35+d/40);
+  player.hp-=d;player.lastHurt=time;hitFrom(by);if(player.hp>0)sfx.hurt();else sfx.die();$('hurt').style.opacity=Math.min(1,.35+d/40);
   if(player.hp<=0){
     player.hp=0;player.deaths++;state='dead';respawnAt=mode==='elim'?Infinity:time+2.5;trigger=false;
     feed((by&&by.name?by.name+' got you. ':'You went down. ')+'<span>'+(mode==='elim'?'Out until the next round':'Back in 2 seconds')+'</span>');
@@ -170,5 +176,5 @@ function respawn(spot){
   if(spot){best=spot;bd=1e9;}
   for(let i=0;i<12;i++){const c=freeSpot(0);let m=1e9;for(const e of enemies)if(e.alive)m=Math.min(m,Math.hypot(e.g.position.x-c.x,e.g.position.z-c.z));if(m>bd){bd=m;best=c;}}
   player.pos.set(best.x,0,best.z);player.hp=100;player.vy=0;player.vx=player.vz=0;player.onGround=true;player.recoil=player.bloom=0;player.slideT=0;player.dashT=0;player.dashCd=0;
-  const g=GUNS[player.level];player.ammo=g.mag;player.reloading=0;state='play';hud();
+  const g=GUNS[player.level];player.ammo=g.mag;player.reloading=0;state='play';streak=0;multi=0;hud();
 }

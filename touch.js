@@ -31,12 +31,13 @@ function touchFrame(){   // keep the buttons in step with the game
   $('t-aim').classList.toggle('off',!!player.knife);
   $('t-reload').classList.toggle('off',!!player.knife);
   $('t-dash').classList.toggle('off',player.dashCd>0);
-  $('t-board').classList.toggle('on',boardOn);
+  $('t-board').classList.toggle('on',boardOn);$('t-view').classList.toggle('on',tpView);
   const s=$('t-swap'),l=player.knife?'Gun':'Knife';if(s.textContent!==l)s.textContent=l;
 }
 function press(act,el,t){
   if(act==='pause'){pause();return;}
   if(act==='board'){showBoard(!boardOn);return;}
+  if(act==='view'){setView(!tpView);return;}
   if(state!=='play')return;
   if(act==='fire'){trigger=true;triggerFresh=true;looks[t.identifier]=[t.clientX,t.clientY];}
   else if(act==='jump')jump();
@@ -70,7 +71,7 @@ touchEl.addEventListener('touchmove',e=>{
     }else if(looks[t.identifier]){
       const p=looks[t.identifier], dx=t.clientX-p[0], dy=t.clientY-p[1];p[0]=t.clientX;p[1]=t.clientY;
       if(state!=='play')continue;
-      const s=LOOK*(zooming&&!player.knife?camera.fov/75:1);
+      const s=LOOK*sens*(zooming&&!player.knife?camera.fov/75:1);
       player.yaw-=dx*s;
       player.pitch=Math.max(-1.45,Math.min(1.45,player.pitch-dy*s));
     }
