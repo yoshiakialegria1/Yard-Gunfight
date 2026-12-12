@@ -413,3 +413,6 @@ body.touch #killcam{bottom:34%;font-size:13px}
 @media (max-width:900px){#chars{grid-template-columns:repeat(4,1fr)}}
 @media (max-width:520px){#chars{grid-template-columns:repeat(3,1fr)}}
 body.touch #chars{grid-template-columns:repeat(6,1fr)}
+#weatherrow{flex-wrap:nowrap}
+#weatherrow .picks{flex:1;display:flex;gap:8px;flex-wrap:nowrap}
+#weatherrow .dif{flex:1 1 0}
