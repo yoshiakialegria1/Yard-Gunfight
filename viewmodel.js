@@ -184,3 +184,49 @@ function buildKnife(){
   muzzle=new THREE.Object3D();vm.add(muzzle);
   flash=new THREE.Mesh(new THREE.SphereGeometry(.01,4,3),new THREE.MeshBasicMaterial());flash.visible=false;muzzle.add(flash);
 }
+
+/* ---------- reload animation ----------
+   Guns with a magazine: tilt, the old magazine drops out, a fresh one goes in, the action is racked.
+   Shotguns, revolvers and launchers: roll the gun over and feed the rounds in one at a time. */
+const RP={y:0,rx:0,rz:0,z:0};
+let vmMag=null, vmRound=null, magOut=false;
+function reloadPart(geo,color){const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:.5}));m.visible=false;return m;}
+function reloadPose(g){
+  RP.y=RP.rx=RP.rz=RP.z=0;
+  if(!vmMag){vmMag=reloadPart(new THREE.BoxGeometry(.032,.11,.05),0x1c1d20);vmRound=reloadPart(new THREE.CylinderGeometry(.013,.013,.05,8),0xb5332a);vmRound.rotation.x=Math.PI/2;}
+  if(vmMag.parent!==vm){vm.add(vmMag);vm.add(vmRound);}   // buildGun empties the view model
+  vmMag.visible=vmRound.visible=false;
+  $('rld').style.opacity=player.reloading>0&&!player.knife&&state==='play'?1:0;
+  if(player.reloading<=0||player.knife){magOut=false;return RP;}
+  const p=1-player.reloading/g.reload;
+  const ss=(a,b)=>{const t=Math.max(0,Math.min(1,(p-a)/(b-a)));return t*t*(3-2*t);};
+  $('rldfill').style.width=(p*100).toFixed(0)+'%';
+  const hold=ss(0,.14)*(1-ss(.86,1));
+  if(g.kind==='shotgun'||g.kind==='revolver'||g.kind==='launcher'){
+    RP.rx=.22*hold;RP.rz=-.8*hold;RP.y=-.05*hold;
+    const n=Math.max(2,Math.min(6,Math.round(g.reload/.45))), q=(p-.16)/.66;
+    if(q>0&&q<1){
+      const u=q*n%1, push=Math.sin(u*Math.PI);                 // one round per beat
+      RP.y+=push*.03;RP.rx+=push*.05;
+      vmRound.visible=u<.75;vmRound.material.color.setHex(g.kind==='shotgun'?0xb5332a:g.kind==='launcher'?0x4d6b3c:0xd4a93a);
+      vmRound.scale.setScalar(g.kind==='launcher'?2.2:1);
+      vmRound.position.set(.02+(1-u/.75)*.1,-.03-(1-u/.75)*.12,-.02);
+    }
+    if(g.kind==='revolver'&&gunSpin)gunSpin.rotation.z+=ss(.84,.95)*.5;
+  }else{
+    RP.rx=.3*hold;RP.rz=.55*hold;RP.y=-.07*hold;
+    const hand=g.kind==='pistol'||g.kind==='smg', mz=hand?.06:-.04, my=hand?-.15:-.13;
+    const out=ss(.14,.3), inn=ss(.46,.7);
+    vmMag.visible=p>.14&&p<.3||p>.46&&p<.74;
+    vmMag.position.set(0,my-(p<.4?out*.55:(1-inn)*.55),mz);vmMag.rotation.x=hand?.3:0;
+    if(p>.18&&!magOut){magOut=true;if(!tpView)dropMag();}
+    const rack=ss(.76,.84)*(1-ss(.84,.95));RP.z=rack*.07;RP.rx+=rack*.14;   // pull the action back and let it go
+  }
+  return RP;
+}
+function dropMag(){   // the empty magazine falls to the floor
+  const m=new THREE.Mesh(new THREE.BoxGeometry(.032,.11,.05),new THREE.MeshBasicMaterial({color:0x1c1d20,transparent:true}));
+  const p=new THREE.Vector3(0,-.25,-.02);vm.localToWorld(p);m.position.copy(p);
+  const v=new THREE.Vector3(player.vx,-.5,player.vz);
+  scene.add(m);fx.push({obj:m,life:1.6,max:1.6,kind:'shell',v,floor:groundAt(p.x,p.z,player.pos.y+.1)});
+}

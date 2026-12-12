@@ -338,3 +338,7 @@ body.touch #mini{width:84px;height:84px;left:calc(8px + env(safe-area-inset-left
 #t-view{width:48px;left:calc(96px + var(--sl));top:calc(60px + var(--st))}
 @media (prefers-reduced-motion:reduce){.dn{animation:none}}
 body.touch #dmgdir i{left:-50px;top:-110px;width:100px}
+
+/* reload progress under the crosshair */
+#rld{position:absolute;left:50%;top:calc(50% + 34px);width:64px;height:4px;transform:translateX(-50%);background:rgba(10,15,18,.6);border:1px solid var(--line);opacity:0;transition:opacity .12s}
+#rldfill{height:100%;width:0;background:var(--accent)}

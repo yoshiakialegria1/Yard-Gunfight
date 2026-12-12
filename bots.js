@@ -71,7 +71,7 @@ function makeEnemy(i){
   const cy=add(gun,C(.09,.09,.16),vest,0,-.01,.02,null);cy.rotation.x=Math.PI/2;
   add(gun,B(.08,.22,.1),leather,0,-.16,-.12,null).rotation.x=-.35;
   const mats=[vest,hair,scarf,skin,shirt,pants,leather,dark,white,steel];
-  const e={g,parts,mats,type,T,s:T.s,hp:T.hp,alive:false,active:false,dying:0,respawn:0,fire:1,seen:0,strafe:1,strafeT:0,stuck:0,side:1,flashT:0,legL,legR,walk:Math.random()*6};
+  const e={g,gun,parts,mats,type,T,s:T.s,hp:T.hp,alive:false,active:false,dying:0,respawn:0,fire:1,seen:0,strafe:1,strafeT:0,stuck:0,side:1,flashT:0,legL,legR,walk:Math.random()*6};
   for(const m of parts)m.userData.e=e;
   return e;
 }
