@@ -86,14 +86,46 @@ function openMode(){
   const solo=playFlow==='solo';
   MODES.forEach(M=>{if(soloOnly(M.id))$('mode-'+M.id).hidden=!solo;});if(!solo&&soloOnly(mode))selectMode('gun');
   $('diffrow').hidden=!solo;
-  $('modestep').textContent=solo?'Step 1 of 2':'Room settings';
+  $('modestep').textContent=solo?'Step 1 of 3':'Room settings';
   $('btn-mode-next').textContent=solo?'Next: choose a map':'Done';
   show('mode');
+}
+/* weapon screen: one card per gun with its strengths */
+const gunsEl=$('guns');
+const gunStats=g=>{
+  const R=FALLOFF[g.kind], range=g.range?g.range*2.5:g.rocket?70:R&&!g.tracer?R[1]:g.kind==='sniper'||g.pierce?100:80;
+  return [['Damage',Math.min(1,Math.sqrt(g.dmg*g.pellets/220))],['Fire rate',Math.min(1,Math.sqrt(1/g.rate/29))],['Range',Math.min(1,range/100)],['Mobility',(g.mob-.7)/.4]];
+};
+GUNS.forEach((g,i)=>{
+  const b=document.createElement('button');b.type='button';b.className='map gun';b.id='gun'+i;
+  b.innerHTML='<strong></strong><em></em><div class="bars"></div>';
+  b.children[0].textContent=g.name;b.children[1].textContent=g.cls+' · '+g.mag+(g.mag===1?' round':' rounds');
+  for(const [k,v] of gunStats(g)){const l=document.createElement('span');l.textContent=k;const r=document.createElement('i');r.style.setProperty('--v',Math.round(Math.max(.06,v)*100)+'%');b.children[2].append(l,r);}
+  b.addEventListener('click',()=>selectGun(i));gunsEl.appendChild(b);
+});
+let gunFlow='solo';   // where the weapon screen was opened from: 'solo', 'lobby' or 'pause'
+function selectGun(i){
+  loadout=i;try{localStorage.setItem('gf-gun',i);}catch(e){}
+  sfx.ui();[...gunsEl.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i?'true':'false'));
+}
+function openGun(from){
+  gunFlow=from;
+  $('gunstep').textContent=from==='solo'?'Step 3 of 3':from==='pause'?'Paused':'Room settings';
+  $('btn-gun-go').textContent=from==='solo'?'Start fight':'Done';
+  [...gunsEl.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===loadout?'true':'false'));
+  show('gun');
+}
+function gunBack(){if(gunFlow==='solo')openMap();else gunDone();}
+function gunDone(){
+  if(gunFlow==='solo')startSolo();
+  else if(gunFlow==='pause'){if(loadout!==player.level)equip(loadout);showPause();}
+  else netLobby();
 }
 function openMap(){
   const solo=playFlow==='solo';
   $('mapstep').textContent=solo?'Step 2 of 2':'Room settings';
-  $('btn-map-go').textContent=solo?'Start fight':'Done';
+  $('mapstep').textContent=solo?'Step 2 of 3':'Room settings';$('modestep').textContent=solo?'Step 1 of 3':'Room settings';
+  $('btn-map-go').textContent=solo?'Next: choose a weapon':'Done';
   [...mapsEl.children].forEach(b=>{b.lastChild.hidden=!solo;});
   show('map');
 }
@@ -110,7 +142,7 @@ function lockMouse(){
 function unlockMouse(){if(document.pointerLockElement)document.exitPointerLock();}
 function startMatch(){
   player.kills=0;player.deaths=0;player.pitch=0;player.lastHurt=-99;
-  placeEnemies();equip(0);
+  placeEnemies();equip(loadout);
   if(mode==='elim'){respawn(sideSpot(0));player.yaw=-Math.PI/2;}else respawn();
   startTime=time;
   feed('Fight. <span>'+MAPS[mapIndex].name+'</span>');
@@ -127,10 +159,14 @@ function quit(){if(net.on)netLeave();toHome();}
 function pause(){
   if(state!=='play'&&state!=='dead')return;
   pausedFrom=state;state='paused';clearInput();
+  showPause();unlockMouse();
+}
+function showPause(){
   $('ptext').textContent=net.on?'The match carries on without you while this menu is open.':'Take a breath. Your match is waiting.';
   $('btn-quit').textContent=net.on?'Leave room':'Main menu';
   settingsUI();$('phead').textContent=boardTitle();drawBoard($('ptable'));
-  show('pause');unlockMouse();
+  $('pgun').textContent=GUNS[loadout].name;
+  show('pause');
 }
 function resume(){
   if(state!=='paused')return;
@@ -151,7 +187,7 @@ function finish(by){
     text=player.kills+(player.kills===1?' kill. ':' kills. ')+(won?'That is your best run so far.':'Your best is wave '+best+'.');
   }
   else if(mode==='team')text=(teamScore[0]>=teamScore[1]?'Blue':'Red')+' team wins '+Math.max(teamScore[0],teamScore[1])+' to '+Math.min(teamScore[0],teamScore[1])+'.';
-  else if(mode==='gun')text=by===player?'You got a kill with every gun.':who+' got a kill with every gun first.';
+  else if(mode==='gun')text=by===player?'You reached '+GUN_GOAL+' kills.':net.on?who+' reached '+GUN_GOAL+' kills first.':'The bots took you down '+GUN_LIVES+' times. You got '+player.kills+(player.kills===1?' kill.':' kills.');
   else text=(by===player?'You':who)+' reached '+FFA_GOAL+' kills first.';
   const secs=Math.round(time-startTime);
   text+=' Time: '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')+'.';
@@ -168,7 +204,7 @@ let lobbySig='';
 function lobbyUI(){
   if(!net.on)return;
   const ids=Object.keys(net.players);
-  const sig=[net.code,mode,mapIndex,net.host,net.phase,ids.map(id=>id+net.players[id].n).join()].join('|');
+  const sig=[loadout,net.code,mode,mapIndex,net.host,net.phase,ids.map(id=>id+net.players[id].n).join()].join('|');
   if(sig===lobbySig)return;lobbySig=sig;
   $('lcode').textContent=net.code;
   $('lcount').textContent='Players · '+ids.length+' of '+NET_MAX;
@@ -179,6 +215,7 @@ function lobbyUI(){
     if(tag){const sm=document.createElement('small');sm.textContent=tag;li.appendChild(sm);}
     ul.appendChild(li);
   }
+  $('lgun').textContent=GUNS[loadout].name;
   $('lmode').textContent=MODES.find(M=>M.id===mode).name;$('lmap').textContent=MAPS[mapIndex].name;
   $('btn-lmode').hidden=$('btn-lmap').hidden=$('btn-start').hidden=!net.host;
   $('lmsg').textContent=net.host?(ids.length<2?'Waiting for players. Share the code above.':'Everyone here? Start when you are ready.')
@@ -213,7 +250,11 @@ on('btn-how-back',()=>show('home'));
 on('btn-mode-back',()=>{if(playFlow==='solo')toHome();else netLobby();});
 on('btn-mode-next',()=>{if(playFlow==='solo')openMap();else netLobby();});
 on('btn-map-back',()=>{if(playFlow==='solo')openMode();else netLobby();});
-on('btn-map-go',()=>{if(playFlow==='solo')startSolo();else netLobby();});
+on('btn-map-go',()=>{if(playFlow==='solo')openGun('solo');else netLobby();});
+on('btn-gun-back',gunBack);
+on('btn-gun-go',gunDone);
+on('btn-lgun',()=>openGun('lobby'));
+on('btn-pgun',()=>openGun('pause'));
 on('btn-mp-back',()=>show('home'));
 on('btn-host',()=>{mpBusy(true,'Opening a room…');netHost(playerName());});
 on('btn-join',()=>{

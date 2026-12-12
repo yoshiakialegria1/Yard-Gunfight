@@ -16,7 +16,7 @@ function puff(p,color,size,life){
 const rockets=[];
 
 /* ---------- HUD ---------- */
-const pips=$('pips');GUNS.forEach(()=>pips.appendChild(document.createElement('b')));
+const pips=$('pips');for(let i=0;i<20;i++)pips.appendChild(document.createElement('b'));   // progress towards winning
 let feedT=0,hitT=0;
 function hud(){
   const g=GUNS[player.level];
@@ -27,7 +27,8 @@ function hud(){
   $('gname').textContent=player.knife?'Knife':g.name;
   $('ammo').innerHTML=player.knife?'&mdash;':(player.reloading>0?'Reloading':player.ammo)+' <small>/ '+g.mag+'</small>';
   $('slot1').className=player.knife?'':'on';$('slot2').className=player.knife?'on':'';
-  let lbl='Gun '+(player.level+1)+' of '+GUNS.length+' · '+MAPS[mapIndex].name;
+  const solo=typeof net==='undefined'||!net.on;
+  let lbl='Kills '+player.kills+' of '+GUN_GOAL+(solo?' · Lives '+Math.max(0,GUN_LIVES-player.deaths):'')+' · '+MAPS[mapIndex].name, prog=player.kills/GUN_GOAL;
   if(mode==='ffa'){
     let lead=null;for(const e of enemies)if(e.active&&(!lead||e.kills>lead.kills))lead=e;
     lbl='You '+player.kills+' · '+(lead?lead.name+' '+lead.kills:'')+' · First to '+FFA_GOAL;
@@ -38,7 +39,11 @@ function hud(){
     lbl='Round '+round.n+' · Blue '+teamScore[0]+' · Red '+teamScore[1]+' · '+b+' v '+r+' alive';
   }else if(mode==='surv')lbl='Wave '+wave.n+' · '+Math.min(wave.killed,waveQuota())+' of '+waveQuota()+' down · '+player.kills+' kills';
   $('ladlbl').textContent=lbl;
-  [...pips.children].forEach((b,i)=>{b.className=i<player.level?'done':i===player.level?'now':'';});
+  if(mode==='ffa')prog=player.kills/FFA_GOAL;
+  else if(isTeam())prog=teamScore[0]/modeDef().goal;
+  else if(mode==='surv')prog=wave.killed/waveQuota();
+  const full=Math.min(20,Math.floor(prog*20));
+  [...pips.children].forEach((b,i)=>{b.className=i<full?'done':i===full?'now':'';});
 }
 const decals=[], DECAL_G=new THREE.PlaneGeometry(.1,.1), DECAL_M=new THREE.MeshBasicMaterial({color:0x0d0d0d,transparent:true,opacity:.7,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
 function decal(h){            // a bullet hole where a shot hit a wall or the floor
@@ -59,14 +64,14 @@ function shell(g){            // a spent case thrown out to the right
 }
 let boardOn=false,boardT=0;
 function drawBoard(table){
-  const rows=[{name:'You',k:player.kills,d:player.deaths,team:0,me:true,kind:'Gun '+(player.level+1)+' of '+GUNS.length}];
-  for(const e of enemies)if(e.active)rows.push({name:e.name,k:e.kills,d:e.deaths,team:e.team,kind:e.remote?'Player':e.type[0].toUpperCase()+e.type.slice(1)});
+  const rows=[{name:'You',k:player.kills,d:player.deaths,team:0,me:true,kind:GUNS[player.level].name}];
+  for(const e of enemies)if(e.active)rows.push({name:e.name,k:e.kills,d:e.deaths,team:e.team,kind:e.remote?'Player':e.P.name});
   rows.sort((a,b)=>b.k-a.k||a.d-b.d);
   if(isTeam())rows.sort((a,b)=>(a.team?1:0)-(b.team?1:0));
   table.textContent='';
   const tr=(cells,cls,th)=>{const r=document.createElement('tr');if(cls)r.className=cls;
     cells.forEach(c=>{const d=document.createElement(th?'th':'td');d.textContent=c;r.appendChild(d);});table.appendChild(r);return r;};
-  tr(['#','Player','Type','Kills','Deaths'],'',true);
+  tr(['#','Player','Style','Kills','Deaths'],'',true);
   let n=0,lastTeam=-1;
   for(const r of rows){
     if(isTeam()&&(r.team?1:0)!==lastTeam){
@@ -78,7 +83,7 @@ function drawBoard(table){
 }
 function boardTitle(){
   const M=MODES.find(m=>m.id===mode);
-  return M.name+' · '+MAPS[mapIndex].name+' · '+DIFF.name+(mode==='ffa'?' · First to '+FFA_GOAL:mode==='gun'?' · Bot kills are kills on you':mode==='surv'?' · Wave '+wave.n:mode==='elim'?' · Round '+round.n:'');
+  return M.name+' · '+MAPS[mapIndex].name+' · '+DIFF.name+(mode==='ffa'?' · First to '+FFA_GOAL:mode==='gun'?' · First to '+GUN_GOAL:mode==='surv'?' · Wave '+wave.n:mode==='elim'?' · Round '+round.n:'');
 }
 function showBoard(on){
   boardOn=on;$('board').hidden=!on;

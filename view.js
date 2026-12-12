@@ -23,6 +23,7 @@ function updateAvatar(dt){
   g.rotation.x=-avDie*1.5-(player.slideT>0&&state==='play'?.5:0);
   g.scale.set(avatar.s,avatar.s*avCr,avatar.s);
   const sw=state!=='play'?0:!player.onGround?.55:moving?Math.sin(bob)*.75:0;
+  avatar.gun.rotation.x+=((player.reloading>0&&state==='play'?.9:0)-avatar.gun.rotation.x)*k;
   avLeg+=(sw-avLeg)*k;avatar.legL.rotation.x=avLeg;avatar.legR.rotation.x=-avLeg;
 }
 /* camera over the right shoulder; it slides in when a wall is behind you */

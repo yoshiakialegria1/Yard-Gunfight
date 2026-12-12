@@ -118,7 +118,7 @@ function netRoute(from,m){
     if(!v)return;
     v.d++;if(k)k.k++;
     netAll({t:'kill',by:k?m.by:null,v:from,k:k?k.k:0});
-    if(k&&k.k>=(mode==='gun'?GUNS.length:FFA_GOAL)){net.phase='end';netAll({t:'end',w:m.by});}
+    if(k&&k.k>=(mode==='gun'?GUN_GOAL:FFA_GOAL)){net.phase='end';netAll({t:'end',w:m.by});}
   }
 }
 function netAll(m){for(const id in net.conns)netTx(net.conns[id],m);netClientRx(m,true);}
@@ -185,10 +185,8 @@ function netFx(m){
 function netKill(m){
   if(m.by===net.id){
     player.kills=m.k|0;
-    const lv=mode==='gun'?Math.min(player.kills,GUNS.length-1):player.kills%GUNS.length;
-    if(lv!==player.level&&state!=='won'&&state!=='menu')equip(lv);
     blip(660,.09,.08);setTimeout(()=>blip(990,.12,.08),90);
-    feed('You got '+netName(m.v)+'. Gun: <span>'+GUNS[player.level].name+'</span>');
+    feed('You got '+netName(m.v)+'. <span>'+player.kills+(player.kills===1?' kill':' kills')+'</span>');
   }else if(m.v!==net.id&&state==='play'){
     feed(m.by?netName(m.by)+' <span>got</span> '+netName(m.v):netName(m.v)+' <span>went down</span>');
   }

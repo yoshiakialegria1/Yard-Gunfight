@@ -1,7 +1,7 @@
 'use strict';
-/* The gun ladder: stats for every weapon. */
+/* Stats for every weapon. You pick one before the match and keep it. */
 
-/* ---------- weapons ladder ---------- */
+/* ---------- weapons ---------- */
 const GUNS=[
  {name:'Pistol',kind:'pistol',          dmg:34, rate:.2,  auto:false,mag:12, reload:1.1,spread:.008,pellets:1,kick:.035,len:.26,thick:.06, col:0x3b4148,pitch:1.0, zoom:55},
  {name:'Revolver',kind:'revolver',        dmg:75, rate:.48, auto:false,mag:6,  reload:1.6,spread:.004,pellets:1,kick:.09, len:.34,thick:.07, col:0x8a8f96,pitch:.7,  zoom:50},
@@ -24,8 +24,15 @@ const GUNS=[
  {name:'Minigun',kind:'minigun',         dmg:17, rate:.035,auto:true, mag:200,reload:3.0,spread:.045,pellets:1,kick:.012,len:.9, thick:.14, col:0x4a4d52,pitch:1.1, zoom:55},
  {name:'Rocket Launcher',kind:'launcher', dmg:170,rate:1.0, auto:false,mag:1,  reload:1.5,spread:0,   pellets:1,kick:.2,  len:.95,thick:.15, col:0x4d5a3a,pitch:.3,  zoom:50,rocket:true},
  {name:'Railgun',kind:'rail',         dmg:220,rate:1.3, auto:false,mag:3,  reload:2.2,spread:0,   pellets:1,kick:.18, len:.95,thick:.09, col:0x1f4f66,pitch:.25, zoom:24,pierce:true},
- {name:'Golden Pistol',kind:'pistol',   dmg:100,rate:.3,  auto:false,mag:7,  reload:1.2,spread:.004,pellets:1,kick:.06, len:.28,thick:.06, col:0xd9a520,pitch:1.1, zoom:50,gold:true}
+ {name:'Golden Pistol',kind:'pistol',   dmg:100,rate:.34, auto:false,mag:5,  reload:2.0,spread:.004,pellets:1,kick:.06, len:.28,thick:.06, col:0xd9a520,pitch:1.1, zoom:50,gold:true}
 ];
 // damage drops between the two distances, down to the last number as a share of full damage
 const FALLOFF={pistol:[18,45,.45],revolver:[25,60,.5],smg:[14,38,.4],shotgun:[7,22,.15],rifle:[30,75,.6],lmg:[30,70,.55],minigun:[20,55,.45]};
 function falloff(g,d){const R=FALLOFF[g.kind];if(!R||g.tracer)return 1;const t=Math.max(0,Math.min(1,(d-R[0])/(R[1]-R[0])));return 1-t*(1-R[2]);}
+
+/* how fast you move with each kind of gun, and the label on the weapon screen */
+const CLASSES={pistol:['Sidearm',1.08],revolver:['Sidearm',1.05],smg:['Submachine gun',1.05],shotgun:['Shotgun',1],rifle:['Rifle',.97],sniper:['Sniper',.92],
+  lmg:['Heavy',.86],minigun:['Heavy',.78],flame:['Special',.9],launcher:['Explosive',.86],rail:['Energy',.92]};
+for(const g of GUNS){g.cls=CLASSES[g.kind][0];g.mob=CLASSES[g.kind][1];}
+let loadout=8;   // the weapon you chose
+try{const i=parseInt(localStorage.getItem('gf-gun'),10);if(i>=0&&i<GUNS.length)loadout=i;}catch(e){}

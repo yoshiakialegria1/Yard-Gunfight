@@ -9,6 +9,17 @@ const TYPES={
   heavy: {hp:240,speed:2.4,s:1.28,dmg:[5,3],rate:[1.2,.8],burst:6,acc:1.05,near:6,far:20,push:0, flees:false}
 };
 const ORDER=['grunt','grunt','runner','grunt','heavy','runner','grunt','grunt','runner','heavy'];
+/* Every bot fights its own way.
+   near/far: the distance band it wants to fight in · speed, acc, dmg, burst, pause, react: multipliers on its type */
+const PATTERNS={
+  rusher:    {name:'Rusher',    near:2, far:5, speed:1.2, acc:.9,  dmg:1,   burst:1.5,pause:.8, react:.7},   // charges in, zig-zagging, and fights point blank
+  flanker:   {name:'Flanker',   near:5, far:12,speed:1.1, acc:1,   dmg:1,   burst:1,  pause:1,  react:.9},   // circles round to come at you from the side or behind
+  skirmisher:{name:'Skirmisher',near:7, far:16,speed:1.05,acc:1.1, dmg:1,   burst:1,  pause:.9, react:1},    // fires a burst, ducks out of sight, comes back
+  sniper:    {name:'Sniper',    near:16,far:34,speed:.95, acc:1.6, dmg:3.2, burst:0,  pause:1.9,react:1.5},  // keeps its distance, stands still, single heavy shots
+  gunner:    {name:'Gunner',    near:6, far:18,speed:.95, acc:.85, dmg:1,   burst:2,  pause:.8, react:1},    // holds its ground and lays down long bursts
+  ambusher:  {name:'Ambusher',  near:4, far:10,speed:1,   acc:1.25,dmg:1.2, burst:1.3,pause:1,  react:.4}    // waits behind cover for you to come close
+};
+const PAT_ORDER=['skirmisher','flanker','rusher','sniper','gunner','flanker','ambusher','skirmisher','rusher','gunner'];
 const uniforms=[0x4f6b3a,0x35607d,0x6a5a8a,0x3f6f66];
 function makeEnemy(i){
   // chunky cartoon outlaw: big head and fists, barrel chest, short legs, bandana, boots
@@ -71,14 +82,29 @@ function makeEnemy(i){
   const cy=add(gun,C(.09,.09,.16),vest,0,-.01,.02,null);cy.rotation.x=Math.PI/2;
   add(gun,B(.08,.22,.1),leather,0,-.16,-.12,null).rotation.x=-.35;
   const mats=[vest,hair,scarf,skin,shirt,pants,leather,dark,white,steel];
-  const e={g,parts,mats,type,T,s:T.s,hp:T.hp,alive:false,active:false,dying:0,respawn:0,fire:1,seen:0,strafe:1,strafeT:0,stuck:0,side:1,flashT:0,legL,legR,walk:Math.random()*6};
+  const e={g,gun,parts,mats,type,T,P:PATTERNS[PAT_ORDER[i%PAT_ORDER.length]],s:T.s,hp:T.hp,alive:false,active:false,dying:0,respawn:0,fire:1,seen:0,strafe:1,strafeT:0,stuck:0,side:1,flashT:0,legL,legR,walk:Math.random()*6};
   for(const m of parts)m.userData.e=e;
   return e;
+}
+function botBurst(e){return Math.max(1,Math.round(e.T.burst*e.P.burst));}
+function botMag(e){return e.P===PATTERNS.sniper?4:e.type==='heavy'?30:e.type==='runner'?16:12;}
+// a flanker picks a spot off to one side of its target and gets its own route there
+function planFlank(e,tp){
+  const p=e.g.position, a0=Math.atan2(p.x-tp.x,p.z-tp.z);
+  for(let i=0;i<6;i++){
+    const a=a0+(Math.random()<.5?-1:1)*(1.5+Math.random()*1.1), r=7+Math.random()*4;
+    const x=Math.max(-HALF+3,Math.min(HALF-3,tp.x+Math.sin(a)*r)), z=Math.max(-HALF+3,Math.min(HALF-3,tp.z+Math.cos(a)*r));
+    if(navBlocked[cellOf(z)*NAV+cellOf(x)])continue;
+    if(!e.ff)e.ff=new Int16Array(NAV*NAV);
+    e.fx=x;e.fz=z;flow({x,z},e.ff);e.flankT=7;e.flankCd=9+Math.random()*4;return;
+  }
+  e.flankCd=3;
 }
 function spawnEnemy(e){
   const s=mode==='elim'?sideSpot(e.team):freeSpot(20);e.g.position.set(s.x,0,s.z);e.g.rotation.x=0;e.maxHp=e.T.hp*(hostile(player,e)?DIFF.hp:1);e.spdMul=1;e.lastShot=-9;
   if(mode==='surv'){wave.spawned++;const k=wave.n-1;e.maxHp*=1+k*.1;e.spdMul=1+Math.min(.45,k*.04);}
-  e.hp=e.maxHp;e.alive=true;e.dying=0;e.seen=0;e.fire=1+Math.random();e.flee=false;e.fleeT=0;e.fleeCd=0;e.dodgeCd=0;e.burstLeft=e.T.burst;e.stuck=0;e.tgt=null;e.pickT=0;
+  e.hp=e.maxHp;e.alive=true;e.dying=0;e.seen=0;e.fire=1+Math.random();e.flee=false;e.fleeT=0;e.fleeCd=0;e.dodgeCd=0;e.burstLeft=botBurst(e);e.stuck=0;e.tgt=null;e.pickT=0;
+  e.mag=botMag(e);e.rel=0;e.hideT=0;e.waitT=0;e.flankT=0;e.flankCd=Math.random()*3;
   for(const m of e.mats)m.emissive.setHex(0);
   scene.add(e.g);
 }
@@ -111,7 +137,7 @@ const ray=new THREE.Raycaster();
 const tmpD=new THREE.Vector3(),tmpA=new THREE.Vector3(),tmpB=new THREE.Vector3(),tmpC=new THREE.Vector3();
 function eye(){return tmpC.set(player.pos.x+Math.cos(player.yaw)*player.lean*.45,player.pos.y+player.eyeH,player.pos.z-Math.sin(player.yaw)*player.lean*.45);}
 const MODES=[
-  {id:'gun', name:'Gun Game',    desc:'You against every bot. Get a kill with all '+GUNS.length+' guns.'},
+  {id:'gun', name:'Manhunt',     desc:'You against every bot. Get 20 kills before they take you down 10 times.'},
   {id:'ffa', name:'Free-for-All',desc:'Everyone fights everyone. First to 15 kills wins.'},
   {id:'team',name:'Team Fight',  desc:'Blue against red, with bots on your side. First team to 25.',team:true,goal:25},
   {id:'koth',name:'King of the Hill',desc:'Blue against red. Hold the marked zone to score. First team to 100.',team:true,goal:100},
@@ -120,7 +146,7 @@ const MODES=[
 ];
 function modeDef(){return MODES.find(m=>m.id===mode);}
 function isTeam(){return !!modeDef().team;}
-const FFA_GOAL=15, TEAM_GOAL=25, NAMES=['Rusty','Dusty','Buck','Hank','Clem','Jeb','Mabel','Otis','Wade','Zeke'];
+const FFA_GOAL=15, TEAM_GOAL=25, GUN_GOAL=20, GUN_LIVES=10, NAMES=['Rusty','Dusty','Buck','Hank','Clem','Jeb','Mabel','Otis','Wade','Zeke'];
 // how good the bots you fight are; bots on your own team always play at Normal
 const DIFFS=[
   {id:'easy',  name:'Easy',  acc:.6, dmg:.7, react:.9, speed:.9, pause:1.4,hp:.85,dodge:.5},
@@ -233,6 +259,7 @@ function pickTarget(e){
     const q=posOf(t);let d=Math.hypot(q.x-p.x,q.z-p.z);
     if(d<45&&canSee(e,t))d*=.45;       // prefer someone they can already see
     if(t===e.tgt)d*=.8;                // and don't switch targets on a whim
+    if(t===player&&time-player.noiseT<2.5)d*=.7;   // gunfire gives you away
     if(d<bs){bs=d;best=t;}
   };
   consider(player);for(const o of enemies)if(o.active)consider(o);
