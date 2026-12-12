@@ -13,8 +13,8 @@ avatar.mats[0].color.setHex(0x2f62d0);avatar.mats[2].color.setHex(0xf2b42c);
 avatar.g.visible=false;scene.add(avatar.g);
 let avDie=0, avCr=1, avLeg=0;
 function updateAvatar(dt){
-  const show=tpView&&state!=='menu';
-  avatar.g.visible=show&&tpDist>.9;if(!show)return;   // hidden when the camera is pushed right up against you
+  const show=(tpView||kcOn)&&state!=='menu';
+  avatar.g.visible=show&&(tpDist>.9||kcOn);if(!show)return;   // hidden when the camera is pushed right up against you
   const g=avatar.g, k=Math.min(1,dt*12);
   g.position.copy(player.pos);g.rotation.y=player.yaw+Math.PI;
   avDie+=((state==='dead'?1:0)-avDie)*Math.min(1,dt*7);
@@ -61,30 +61,6 @@ function setView(on){
 
 /* ---------- health packs ---------- */
 const packs=[];
-function placePacks(){
-  for(const k of packs)scene.remove(k.m);packs.length=0;
-  if(typeof net!=='undefined'&&net.on)return;
-  for(let i=0;i<3;i++){
-    let s=freeSpot(0);
-    for(let t=0;t<30&&packs.some(k=>Math.hypot(k.x-s.x,k.z-s.z)<14);t++)s=freeSpot(0);
-    const m=new THREE.Group(), mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.5,emissive:c,emissiveIntensity:.25});
-    const box=new THREE.Mesh(new THREE.BoxGeometry(.55,.4,.55),mat(0xf3efe4));box.castShadow=true;m.add(box);
-    const a=new THREE.Mesh(new THREE.BoxGeometry(.36,.12,.57),mat(0x35c46a)), b=new THREE.Mesh(new THREE.BoxGeometry(.12,.36,.57),mat(0x35c46a));m.add(a,b);
-    const c=new THREE.Mesh(new THREE.BoxGeometry(.36,.42,.12),mat(0x35c46a)), d=new THREE.Mesh(new THREE.BoxGeometry(.12,.42,.36),mat(0x35c46a));m.add(c,d);
-    m.position.set(s.x,.5,s.z);scene.add(m);packs.push({m,x:s.x,z:s.z,t:0});
-  }
-}
-function updatePacks(dt){
-  for(const k of packs){
-    if(!k.m.visible){if(time>=k.t)k.m.visible=true;continue;}
-    k.m.rotation.y+=dt*1.6;k.m.position.y=.5+(reduced?0:Math.sin(time*2.4+k.x)*.08);
-    if(state==='play'&&player.hp<100&&player.pos.y<1.2&&Math.hypot(player.pos.x-k.x,player.pos.z-k.z)<1.3){
-      player.hp=Math.min(100,player.hp+50);k.m.visible=false;k.t=time+20;
-      blip(660,.08,.07);setTimeout(()=>blip(990,.14,.07),90);feed('Health pack. <span>+50</span>');hud();
-    }
-  }
-}
-
 /* ---------- damage numbers and where a hit came from ---------- */
 const hudEl=$('hud'), dmgEl=$('dmgdir'), dnV=new THREE.Vector3();
 let dmgT=0, dmgX=0, dmgZ=0;
@@ -123,6 +99,7 @@ settingsUI();
 function viewFrame(dt){
   updateAvatar(dt);updateBars(dt);
   if(state==='play'||state==='dead')updatePacks(dt);
+  gearFrame(dt);extrasFrame(dt);
   camDip-=camDip*Math.min(1,dt*9);
   if(dmgT>0){
     dmgT-=dt;
@@ -136,15 +113,16 @@ function viewFrame(dt){
 /* ---------- grenades: G throws one; it bounces and goes off after a short fuse ---------- */
 const NADE={dmg:130};
 let nadeCd=0;
-player.nades=2;player.safeT=0;
-function throwNade(){
-  if(state!=='play'||player.nades<=0||time<nadeCd)return;
-  player.nades--;nadeCd=time+.8;player.safeT=0;
+player.nades=2;player.smokes=1;player.flashes=1;player.armor=0;player.safeT=0;
+function throwNade(kind){
+  kind=kind||'frag';const key=kind==='smoke'?'smokes':kind==='flash'?'flashes':'nades';
+  if(state!=='play'||player[key]<=0||time<nadeCd)return;
+  player[key]--;nadeCd=time+.8;player.safeT=0;
   const dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
-  const m=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),new THREE.MeshStandardMaterial({color:0x3d4a2c,roughness:.6}));
+  const m=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),new THREE.MeshStandardMaterial({color:kind==='smoke'?0x9aa0a6:kind==='flash'?0xe8e2c8:0x3d4a2c,roughness:.6}));
   m.position.copy(eye()).addScaledVector(dir,.6);
   const vel=dir.multiplyScalar(17);vel.y+=4.5;vel.x+=player.vx*.6;vel.z+=player.vz*.6;
-  scene.add(m);rockets.push({m,vel,grav:20,g:NADE,life:1.9,bounce:true});
+  scene.add(m);rockets.push({m,vel,grav:20,g:NADE,life:kind==='frag'?1.9:1.5,bounce:true,kind,by:player});
   sfx.swing();hud();
 }
 

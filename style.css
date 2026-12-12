@@ -369,3 +369,38 @@ body.touch #kfeed{display:none}
 .ehp i{display:block;height:100%;background:var(--danger)}
 #slot3.none{opacity:.4}
 #t-nade{width:52px;height:52px;right:calc(98px + var(--sr));bottom:calc(222px + var(--sb));font-size:10px}
+
+/* armour, flash, sidearm and perk pickers */
+#arbar{height:4px;margin-top:3px;background:rgba(255,255,255,.1)}
+#arfill{height:100%;width:0;background:#4aa3ff;transition:width .15s}
+#flashfx{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.pickrow{display:flex;align-items:center;gap:12px;margin:0 0 10px;flex-wrap:wrap}
+.pickrow .lbl{width:64px;font:500 11px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.picks{display:flex;gap:6px;flex:1;flex-wrap:wrap}
+.picks .dif{flex:1 1 110px}
+#perkdesc{margin:0 0 16px 76px;font-size:13px;color:var(--dim)}
+#t-smoke{width:52px;right:calc(8px + var(--sr));top:calc(100px + var(--st))}
+#t-flash{width:52px;right:calc(64px + var(--sr));top:calc(100px + var(--st))}
+
+/* grenade warning, kill cam label, daily challenge, career page */
+#warn{position:absolute;left:50%;top:22%;transform:translateX(-50%);padding:6px 18px;font:700 18px var(--display);letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(200,40,28,.85);border:1px solid #ff8a78;animation:warnp .3s steps(2) infinite}
+@keyframes warnp{50%{opacity:.55}}
+#killcam{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);padding:8px 20px;font:600 15px var(--body);color:var(--ink);background:rgba(12,17,20,.78);border-left:3px solid var(--danger);max-width:calc(100% - 32px);text-align:center}
+#daily{margin:22px 0 0 !important;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--accent);background:rgba(20,27,32,.7);color:var(--ink) !important;max-width:560px}
+#daily b{font:700 11px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-right:8px}
+#daily em{font-style:normal;color:var(--dim);margin-left:6px;white-space:nowrap}
+#daily.done em{color:var(--accent)}
+#cstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:0 0 20px}
+#cstats div{padding:9px 12px;background:#141b20;border:1px solid var(--line)}
+#cstats dt{font:500 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#cstats dd{margin:2px 0 0;font:700 17px var(--display);color:var(--ink)}
+.sub2{font:700 15px var(--display);letter-spacing:.1em;text-transform:uppercase;margin:18px 0 4px;color:var(--ink)}
+.hint{color:var(--dim) !important;font-size:14px;margin:0 0 10px !important}
+#outfits{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+#outfits .dif{flex:1 1 120px}
+.dif:disabled{opacity:.45;cursor:default}
+#cguns{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}
+#cguns li{padding:8px 12px;background:#141b20;border:1px solid var(--line);border-left:4px solid var(--skin,var(--line));display:flex;flex-direction:column;gap:2px}
+#cguns b{font:700 14px var(--display);letter-spacing:.05em;text-transform:uppercase}
+#cguns span{color:var(--dim);font-size:13px}
+body.touch #killcam{bottom:34%;font-size:13px}

@@ -19,17 +19,17 @@ function initAudio(){
     leadBus.connect(echo);echo.connect(fb);fb.connect(echo);echo.connect(musBus);
   }catch(e){actx=null;}
 }
-function bang(pitch,vol,dur){
+function bang(pitch,vol,dur,bus){
   if(!actx)return;
   try{
     const t=actx.currentTime;
     const s=actx.createBufferSource();s.buffer=noiseBuf;
     const f=actx.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(5200*pitch,t);f.frequency.exponentialRampToValueAtTime(300,t+dur);
     const g=actx.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
-    s.connect(f);f.connect(g);g.connect(sfxBus);s.start(t);s.stop(t+dur);
+    s.connect(f);f.connect(g);g.connect(bus||sfxBus);s.start(t);s.stop(t+dur);
     const o=actx.createOscillator();o.frequency.setValueAtTime(170*pitch,t);o.frequency.exponentialRampToValueAtTime(40,t+dur*.8);
     const og=actx.createGain();og.gain.setValueAtTime(vol*.8,t);og.gain.exponentialRampToValueAtTime(.001,t+dur*.8);
-    o.connect(og);og.connect(sfxBus);o.start(t);o.stop(t+dur);
+    o.connect(og);og.connect(bus||sfxBus);o.start(t);o.stop(t+dur);
   }catch(e){}
 }
 function blip(freq,dur,vol){

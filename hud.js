@@ -25,9 +25,10 @@ function hud(){
   $('hpfill').style.background=player.hp<35?'var(--danger)':'var(--accent)';
   document.body.classList.toggle('low',player.hp<35&&player.hp>0);
   $('gname').textContent=player.knife?'Knife':g.name;
-  $('ammo').innerHTML=player.knife?'&mdash;':(player.reloading>0?'Reloading':player.ammo)+' <small>/ '+g.mag+'</small>';
-  $('slot1').className=player.knife?'':'on';$('slot2').className=player.knife?'on':'';
-  $('slot3').textContent='G Grenade ×'+(player.nades||0);$('slot3').className=player.nades?'':'none';
+  $('ammo').innerHTML=player.knife?'&mdash;':(player.reloading>0?'Reloading':player.ammo)+' <small>/ '+slots[curSlot].res+'</small>';
+  $('slot1').className=!player.knife&&curSlot===0?'on':'';$('slotS').className=!player.knife&&curSlot===1?'on':'';$('slot2').className=player.knife?'on':'';
+  $('slot3').textContent='G '+player.nades+' · B '+player.smokes+' · F '+player.flashes;
+  $('arfill').style.width=Math.min(100,(player.armor||0)*2)+'%';
   const solo=typeof net==='undefined'||!net.on;
   let lbl='Kills '+player.kills+' of '+GUN_GOAL+(solo?' · Lives '+Math.max(0,GUN_LIVES-player.deaths):'')+' · '+MAPS[mapIndex].name, prog=player.kills/GUN_GOAL;
   if(mode==='ffa'){
@@ -38,7 +39,9 @@ function hud(){
   else if(mode==='elim'){
     let b=state==='play'?1:0,r=0;for(const e of enemies)if(e.alive){if(e.team)r++;else b++;}
     lbl='Round '+round.n+' · Blue '+teamScore[0]+' · Red '+teamScore[1]+' · '+b+' v '+r+' alive';
-  }else if(mode==='surv')lbl='Wave '+wave.n+' · '+Math.min(wave.killed,waveQuota())+' of '+waveQuota()+' down · '+player.kills+' kills';
+  }else if(mode==='ctf')lbl='Blue '+teamScore[0]+' · Red '+teamScore[1]+' · '+modeDef().goal+' captures win'+(flags[1].carrier===player?' · You have the flag':flags[0].carrier?' · They have your flag':'');
+  else if(mode==='range'){const s=Math.max(0,Math.ceil(range.endAt-time));lbl='Score '+range.score+' · '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' left · Best '+range.best;prog=1-s/60;}
+  else if(mode==='surv')lbl='Wave '+wave.n+' · '+Math.min(wave.killed,waveQuota())+' of '+waveQuota()+' down · '+player.kills+' kills';
   $('ladlbl').textContent=lbl;
   if(mode==='ffa')prog=player.kills/FFA_GOAL;
   else if(isTeam())prog=teamScore[0]/modeDef().goal;
@@ -84,7 +87,7 @@ function drawBoard(table){
 }
 function boardTitle(){
   const M=MODES.find(m=>m.id===mode);
-  return M.name+' · '+MAPS[mapIndex].name+' · '+DIFF.name+(mode==='ffa'?' · First to '+FFA_GOAL:mode==='gun'?' · First to '+GUN_GOAL:mode==='surv'?' · Wave '+wave.n:mode==='elim'?' · Round '+round.n:'');
+  return M.name+' · '+MAPS[mapIndex].name+' · '+DIFF.name+(mode==='ffa'?' · First to '+FFA_GOAL:mode==='gun'?' · First to '+GUN_GOAL:mode==='surv'?' · Wave '+wave.n:mode==='range'?' · '+range.score+' points':mode==='elim'?' · Round '+round.n:'');
 }
 function showBoard(on){
   boardOn=on;$('board').hidden=!on;
@@ -116,8 +119,14 @@ function drawMini(){
     c.beginPath();c.arc(X(hill.x),X(hill.z),hill.r*MS,0,Math.PI*2);
     c.globalAlpha=.25;c.fillStyle=col;c.fill();c.globalAlpha=1;c.lineWidth=3;c.strokeStyle=col;c.stroke();
   }
+  if(mode==='ctf')for(const f of flags){
+    const col=f.tm?'#ff5a4a':'#4aa3ff';
+    c.beginPath();c.arc(X(f.home.x),X(f.home.z),11,0,Math.PI*2);c.lineWidth=3;c.strokeStyle=col;c.stroke();
+    c.fillStyle='#f3efe4';c.fillRect(X(f.x)-2,X(f.z)-16,4,26);c.fillStyle=col;c.fillRect(X(f.x)+2,X(f.z)-16,15,11);
+  }
+  if(mode==='range')for(const t of range.targets)if(t.up){c.beginPath();c.arc(X(t.m.position.x),X(t.m.position.z),6,0,Math.PI*2);c.fillStyle='#d0392b';c.fill();c.lineWidth=2;c.strokeStyle='#f3efe4';c.stroke();}
   if(typeof packs!=='undefined')for(const k of packs)if(k.m.visible){
-    const x=X(k.x),z=X(k.z);c.fillStyle='#35c46a';c.fillRect(x-7,z-2.5,14,5);c.fillRect(x-2.5,z-7,5,14);
+    const x=X(k.x),z=X(k.z);c.fillStyle=k.kind==='ammo'?'#f2b42c':k.kind==='armor'?'#4aa3ff':'#35c46a';c.fillRect(x-7,z-2.5,14,5);c.fillRect(x-2.5,z-7,5,14);
   }
   for(const e of enemies){
     if(!e.alive)continue;

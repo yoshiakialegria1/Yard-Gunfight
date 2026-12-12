@@ -10,7 +10,7 @@ const net={on:false,host:false,id:null,code:'',name:'',peer:null,conns:{},hostCo
 
 function cleanName(s){return String(s||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,12);}
 function netName(id){return id===net.id?'You':(net.players[id]&&cleanName(net.players[id].n))||'Someone';}
-function netBlank(name){return {n:name,x:0,y:0,z:0,yw:0,a:0,kn:0,k:0,d:0,t:Date.now()};}
+function netBlank(name){return {n:name,x:0,y:0,z:0,yw:0,a:0,kn:0,k:0,d:0,tm:0,t:Date.now()};}
 function netLib(){
   return new Promise((ok,no)=>{
     if(window.Peer)return ok();
@@ -101,7 +101,13 @@ function netTick(){
 function netHostRx(from,m){
   if(!m||!net.on||!net.conns[from])return;
   const p=net.players[from];
-  if(m.t==='hello'){if(!p)net.players[from]=netBlank(cleanName(m.n)||'Player');return;}
+  if(m.t==='hello'){
+    if(!p){   // a late joiner goes to the smaller team
+      let a=0,b=0;for(const id in net.players)if(net.players[id].tm)b++;else a++;
+      net.players[from]=netBlank(cleanName(m.n)||'Player');net.players[from].tm=b<a?1:0;
+    }
+    return;
+  }
   if(!p)return;
   p.t=Date.now();
   if(m.t==='s'){p.x=+m.x||0;p.y=+m.y||0;p.z=+m.z||0;p.yw=+m.yw||0;p.a=m.a?1:0;p.kn=m.kn?1:0;return;}
@@ -118,13 +124,16 @@ function netRoute(from,m){
     if(!v)return;
     v.d++;if(k)k.k++;
     netAll({t:'kill',by:k?m.by:null,v:from,k:k?k.k:0});
-    if(k&&k.k>=(mode==='gun'?GUN_GOAL:FFA_GOAL)){net.phase='end';netAll({t:'end',w:m.by});}
+    if(mode==='team'){   // Team Fight: a team's score is the kills of everyone on it
+      let ts=0;if(k)for(const id in net.players)if(net.players[id].tm===k.tm)ts+=net.players[id].k;
+      if(k&&ts>=TEAM_GOAL){net.phase='end';netAll({t:'end',w:m.by});}
+    }else if(k&&k.k>=(mode==='gun'?GUN_GOAL:FFA_GOAL)){net.phase='end';netAll({t:'end',w:m.by});}
   }
 }
 function netAll(m){for(const id in net.conns)netTx(net.conns[id],m);netClientRx(m,true);}
 function netSend(m){if(!net.on)return;if(net.host)netRoute('h',m);else netTx(net.hostConn,m);}
 function netHostStart(){
-  for(const id in net.players){net.players[id].k=0;net.players[id].d=0;}
+  let n=0;for(const id in net.players){net.players[id].k=0;net.players[id].d=0;net.players[id].tm=n++%2;}   // teams are dealt out in turn
   net.round++;net.phase='play';netBegin();
 }
 function netHostLobby(){net.phase='lobby';netLobby();}
@@ -146,7 +155,7 @@ function netWorld(m){
   if(!m.p||typeof m.p!=='object')return;
   if(!net.host){
     net.players=m.p;net.phase=m.ph;
-    const okMap=Number.isInteger(m.map)&&m.map>=0&&m.map<MAPS.length, okMode=m.mode==='gun'||m.mode==='ffa';
+    const okMap=Number.isInteger(m.map)&&m.map>=0&&m.map<MAPS.length, okMode=m.mode==='gun'||m.mode==='ffa'||m.mode==='team';
     if(okMap&&okMode){
       if(m.ph==='play'&&m.r!==net.myRound){net.myRound=m.r;state='menu';setMapMode(m.map,m.mode);netBegin();}
       else if(state==='menu')setMapMode(m.map,m.mode);
@@ -155,12 +164,15 @@ function netWorld(m){
   }
   const me=m.p[net.id];
   if(me&&state!=='menu'){player.kills=me.k|0;player.deaths=me.d|0;}
+  const tm=mode==='team', myT=me?me.tm|0:0;   // on your own screen your team is always blue
+  if(tm&&state!=='menu'){const was=teamScore[0]+teamScore[1];netScores();if(teamScore[0]+teamScore[1]!==was)hud();}
   for(const id in net.ents)if(!m.p[id]||id===net.id)netRemoveEnt(id);
   for(const id in m.p){
     if(id===net.id)continue;
     const p=m.p[id], e=net.ents[id]||netEnt(id);
     if(e.rawName!==p.n){e.rawName=p.n;e.name=cleanName(p.n)||'Player';netLabel(e);}
     e.kills=p.k|0;e.deaths=p.d|0;
+    {const et=tm?((p.tm|0)===myT?0:1):e.slotTeam;if(e.team!==et){e.team=et;netTint(e,tm);}}
     e.tx=+p.x||0;e.ty=+p.y||0;e.tz=+p.z||0;e.tyaw=(+p.yw||0)+Math.PI;
     if(p.a&&!e.alive){
       e.alive=true;e.dying=0;e.g.rotation.x=0;e.g.position.set(e.tx,e.ty,e.tz);e.g.rotation.y=e.tyaw;scene.add(e.g);
@@ -182,7 +194,14 @@ function netFx(m){
     if(p.distanceTo(player.pos)<50)sfx.boom();
   }
 }
+function netScores(){   // Team Fight: add up each side's kills
+  const me=net.players[net.id];if(mode!=='team'||!me)return;
+  teamScore[0]=teamScore[1]=0;
+  for(const id in net.players)teamScore[(net.players[id].tm|0)===(me.tm|0)?0:1]+=net.players[id].k|0;
+}
 function netKill(m){
+  if(m.by&&net.players[m.by])net.players[m.by].k=m.k|0;
+  netScores();
   if(m.by===net.id){
     player.kills=m.k|0;
     blip(660,.09,.08);setTimeout(()=>blip(990,.12,.08),90);
@@ -193,15 +212,19 @@ function netKill(m){
   hud();
 }
 function netEnd(m){
-  net.phase='end';
+  net.phase='end';netScores();
   finish(m.w===net.id?player:net.ents[m.w]||{name:netName(m.w)});
 }
 
 /* ---------- other players' bodies ---------- */
 function netEnt(id){
   const slot=net.slots++, e=makeEnemy(NET_SKINS[slot%NET_SKINS.length]);
-  Object.assign(e,{remote:true,netId:id,active:true,alive:false,team:100+slot,kills:0,deaths:0,name:'Player',tx:0,ty:0,tz:0,tyaw:0});
+  Object.assign(e,{remote:true,netId:id,active:true,alive:false,team:100+slot,slotTeam:100+slot,kills:0,deaths:0,name:'Player',tx:0,ty:0,tz:0,tyaw:0});
   enemies.push(e);net.ents[id]=e;return e;
+}
+function netTint(e,tm){   // blue for your side, red for the other, their own colours when there are no teams
+  if(e.c0===undefined){e.c0=e.mats[0].color.getHex();e.c2=e.mats[2].color.getHex();}
+  e.mats[0].color.setHex(tm?(e.team?0xc0392b:0x2f62d0):e.c0);e.mats[2].color.setHex(tm?(e.team?0xffd0b0:0xa9d1ff):e.c2);
 }
 function netRemoveEnt(id){
   const e=net.ents[id];if(!e)return;

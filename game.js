@@ -75,17 +75,17 @@ function selectMode(id){
 }
 function selectMap(i){
   if(state!=='menu'&&state!=='won')return;
-  loadMap(i);player.pos.set(0,0,0);placeEnemies();hud();sfx.ui();markPicked();
+  loadMap(i);applyWeather();player.pos.set(0,0,0);placeEnemies();hud();sfx.ui();markPicked();
 }
 function setMapMode(i,id){   // quiet version, used when the host's choice arrives
-  if(i!==mapIndex){loadMap(i);player.pos.set(0,0,0);}
+  if(i!==mapIndex){loadMap(i);applyWeather();player.pos.set(0,0,0);}
   mode=id;placeEnemies();markPicked();
 }
-const soloOnly=id=>id!=='gun'&&id!=='ffa';   // modes that need bots
+const soloOnly=id=>id!=='gun'&&id!=='ffa'&&id!=='team';   // modes that need bots
 function openMode(){
   const solo=playFlow==='solo';
   MODES.forEach(M=>{if(soloOnly(M.id))$('mode-'+M.id).hidden=!solo;});if(!solo&&soloOnly(mode))selectMode('gun');
-  $('diffrow').hidden=!solo;
+  $('diffrow').hidden=!solo;$('weatherrow').hidden=false;
   $('modestep').textContent=solo?'Step 1 of 3':'Room settings';
   $('btn-mode-next').textContent=solo?'Next: choose a map':'Done';
   show('mode');
@@ -103,6 +103,17 @@ GUNS.forEach((g,i)=>{
   for(const [k,v] of gunStats(g)){const l=document.createElement('span');l.textContent=k;const r=document.createElement('i');r.style.setProperty('--v',Math.round(Math.max(.06,v)*100)+'%');b.children[2].append(l,r);}
   b.addEventListener('click',()=>selectGun(i));gunsEl.appendChild(b);
 });
+/* sidearm and perk pickers on the same screen */
+const pickRow=(el,items,cur,label,on)=>items.forEach(it=>{
+  const b=document.createElement('button');b.type='button';b.className='dif';b.textContent=label(it);b.title=it.desc||'';
+  b.setAttribute('aria-pressed',cur()===it?'true':'false');
+  b.addEventListener('click',()=>{on(it);sfx.ui();[...el.children].forEach((c,k)=>c.setAttribute('aria-pressed',items[k]===it?'true':'false'));});
+  el.appendChild(b);
+});
+pickRow($('guns2'),SIDEARMS,()=>loadout2,i=>GUNS[i].name,i=>{loadout2=i;try{localStorage.setItem('gf-gun2',i);}catch(e){}});
+pickRow($('perks'),PERKS,()=>PERKS.find(p=>p.id===perk),p=>p.name,p=>{perk=p.id;try{localStorage.setItem('gf-perk',perk);}catch(e){}$('perkdesc').textContent=p.desc;});
+$('perkdesc').textContent=PERKS.find(p=>p.id===perk).desc;
+pickRow($('weathers'),WEATHERS,()=>WEATHERS.find(w=>w.id===weather),w=>w.name,w=>setWeather(w.id));
 let gunFlow='solo';   // where the weapon screen was opened from: 'solo', 'lobby' or 'pause'
 function selectGun(i){
   loadout=i;try{localStorage.setItem('gf-gun',i);}catch(e){}
@@ -118,7 +129,7 @@ function openGun(from){
 function gunBack(){if(gunFlow==='solo')openMap();else gunDone();}
 function gunDone(){
   if(gunFlow==='solo')startSolo();
-  else if(gunFlow==='pause'){if(loadout!==player.level)equip(loadout);showPause();}
+  else if(gunFlow==='pause'){if(loadout!==slots[0].gun||loadout2!==slots[1].gun)setLoadout();showPause();}
   else netLobby();
 }
 function openMap(){
@@ -142,8 +153,8 @@ function lockMouse(){
 function unlockMouse(){if(document.pointerLockElement)document.exitPointerLock();}
 function startMatch(){
   player.kills=0;player.deaths=0;player.pitch=0;player.lastHurt=-99;
-  placeEnemies();equip(loadout);
-  if(mode==='elim'){respawn(sideSpot(0));player.yaw=-Math.PI/2;}else respawn();
+  placeEnemies();setLoadout();
+  if(mode==='elim'||mode==='ctf'){respawn(sideSpot(0));player.yaw=-Math.PI/2;}else respawn();
   startTime=time;
   feed('Fight. <span>'+MAPS[mapIndex].name+'</span>');
 }
@@ -153,7 +164,7 @@ function startSolo(){
 function toHome(msg){
   state='menu';clearInput();unlockMouse();
   player.pos.set(0,0,0);placeEnemies();hud();
-  $('homemsg').textContent=msg||'';show('home');
+  $('homemsg').textContent=msg||'';dailyUI();show('home');
 }
 function quit(){if(net.on)netLeave();toHome();}
 function pause(){
@@ -165,7 +176,7 @@ function showPause(){
   $('ptext').textContent=net.on?'The match carries on without you while this menu is open.':'Take a breath. Your match is waiting.';
   $('btn-quit').textContent=net.on?'Leave room':'Main menu';
   settingsUI();$('phead').textContent=boardTitle();drawBoard($('ptable'));
-  $('pgun').textContent=GUNS[loadout].name;
+  $('pgun').textContent=GUNS[loadout].name+' + '+GUNS[loadout2].name;
   show('pause');
 }
 function resume(){
@@ -175,10 +186,16 @@ function resume(){
 function finish(by){
   if(state==='won'||state==='menu')return;
   state='won';clearInput();sfx.ui();
-  let won=by===player||(mode==='team'&&by&&by.team===0), title='';
+  let won=by===player||(mode==='team'&&(net.on?teamScore[0]>=teamScore[1]:by&&by.team===0)), title='';
   const who=by&&by.name?by.name:'A bot', blue=teamScore[0]>teamScore[1], hi=Math.max(teamScore[0],teamScore[1]), lo=Math.min(teamScore[0],teamScore[1]);
   let text;
   if(mode==='koth'){won=blue;text=(blue?'Blue':'Red')+' team held the hill, '+hi+' points to '+lo+'.';}
+  else if(mode==='ctf'){won=blue;text=(blue?'Blue':'Red')+' team captured '+hi+(hi===1?' flag':' flags')+' to '+lo+'.';}
+  else if(mode==='range'){
+    won=range.score>range.best;if(won){range.best=range.score;try{localStorage.setItem('gf-range',range.best);}catch(e){}}
+    title='Time. '+range.score+(range.score===1?' point':' points');
+    text=range.hits+(range.hits===1?' target hit. ':' targets hit. ')+(won?'That is your best score so far.':'Your best is '+range.best+'.');
+  }
   else if(mode==='elim'){won=blue;text=(blue?'Blue':'Red')+' team wins '+hi+' rounds to '+lo+'.';}
   else if(mode==='surv'){
     let best=0;try{best=+localStorage.getItem('gf-wave')||0;}catch(e){}
@@ -186,12 +203,13 @@ function finish(by){
     title='You fell on wave '+wave.n;
     text=player.kills+(player.kills===1?' kill. ':' kills. ')+(won?'That is your best run so far.':'Your best is wave '+best+'.');
   }
-  else if(mode==='team')text=(teamScore[0]>=teamScore[1]?'Blue':'Red')+' team wins '+Math.max(teamScore[0],teamScore[1])+' to '+Math.min(teamScore[0],teamScore[1])+'.';
+  else if(mode==='team')text=(net.on?(teamScore[0]>=teamScore[1]?'Your':'The other'):(teamScore[0]>=teamScore[1]?'Blue':'Red'))+' team wins '+Math.max(teamScore[0],teamScore[1])+' to '+Math.min(teamScore[0],teamScore[1])+'.';
   else if(mode==='gun')text=by===player?'You reached '+GUN_GOAL+' kills.':net.on?who+' reached '+GUN_GOAL+' kills first.':'The bots took you down '+GUN_LIVES+' times. You got '+player.kills+(player.kills===1?' kill.':' kills.');
   else text=(by===player?'You':who)+' reached '+FFA_GOAL+' kills first.';
   const secs=Math.round(time-startTime);
   text+=' Time: '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')+'.';
   if(net.on&&!net.host)text+=' Waiting for the host to start the next match.';
+  careerEvent({match:1,won:won,secs:secs});
   $('etitle').textContent=title||(won?'You win':'You lose');$('etext').textContent=text+(net.on?'':statsLine());
   $('ehead').textContent=boardTitle();drawBoard($('etable'));
   $('btn-again').hidden=net.on&&!net.host;$('btn-again').textContent=net.on?'Back to the room':'Play again';
@@ -204,7 +222,7 @@ let lobbySig='';
 function lobbyUI(){
   if(!net.on)return;
   const ids=Object.keys(net.players);
-  const sig=[loadout,net.code,mode,mapIndex,net.host,net.phase,ids.map(id=>id+net.players[id].n).join()].join('|');
+  const sig=[loadout,loadout2,net.code,mode,mapIndex,net.host,net.phase,ids.map(id=>id+net.players[id].n).join()].join('|');
   if(sig===lobbySig)return;lobbySig=sig;
   $('lcode').textContent=net.code;
   $('lcount').textContent='Players · '+ids.length+' of '+NET_MAX;
@@ -215,7 +233,7 @@ function lobbyUI(){
     if(tag){const sm=document.createElement('small');sm.textContent=tag;li.appendChild(sm);}
     ul.appendChild(li);
   }
-  $('lgun').textContent=GUNS[loadout].name;
+  $('lgun').textContent=GUNS[loadout].name+' + '+GUNS[loadout2].name;
   $('lmode').textContent=MODES.find(M=>M.id===mode).name;$('lmap').textContent=MAPS[mapIndex].name;
   $('btn-lmode').hidden=$('btn-lmap').hidden=$('btn-start').hidden=!net.host;
   $('lmsg').textContent=net.host?(ids.length<2?'Waiting for players. Share the code above.':'Everyone here? Start when you are ready.')
@@ -247,6 +265,8 @@ on('btn-solo',()=>{playFlow='solo';openMode();});
 on('btn-mp',()=>{mpBusy(false);show('mp');});
 on('btn-how',()=>show('how'));
 on('btn-how-back',()=>show('home'));
+on('btn-career',()=>{careerUI();show('career');});
+on('btn-career-back',()=>toHome());
 on('btn-mode-back',()=>{if(playFlow==='solo')toHome();else netLobby();});
 on('btn-mode-next',()=>{if(playFlow==='solo')openMap();else netLobby();});
 on('btn-map-back',()=>{if(playFlow==='solo')openMode();else netLobby();});
@@ -300,7 +320,7 @@ document.addEventListener('mouseup',e=>{
   if(e.button===0)trigger=false;else if(e.button===2)zooming=false;
 });
 document.addEventListener('contextmenu',e=>{if(state==='play'||state==='dead')e.preventDefault();});
-document.addEventListener('wheel',e=>{if(state==='play'&&e.deltaY)setKnife(!player.knife);},{passive:true});
+document.addEventListener('wheel',e=>{if(state==='play'&&e.deltaY)nextSlot();},{passive:true});
 
 /* ---------- keyboard ---------- */
 const GAME_KEYS=['Tab','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
@@ -321,8 +341,11 @@ document.addEventListener('keydown',e=>{
   else if(e.code==='KeyR')reload();
   else if(e.code==='KeyV')setView(!tpView);
   else if(e.code==='KeyG')throwNade();
-  else if(e.code==='Digit1')setKnife(false);
-  else if(e.code==='Digit2')setKnife(true);
+  else if(e.code==='Digit1')useSlot(0);
+  else if(e.code==='Digit2')useSlot(1);
+  else if(e.code==='Digit3')useSlot(2);
+  else if(e.code==='KeyB')throwNade('smoke');
+  else if(e.code==='KeyF')throwNade('flash');
 });
 document.addEventListener('keyup',e=>{
   keys[e.code]=false;
