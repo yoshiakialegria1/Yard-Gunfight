@@ -14,8 +14,9 @@ const avatar=makeEnemy(0,charPick);
 avatar.g.visible=false;scene.add(avatar.g);
 let avDie=0, avCr=1, avLeg=0;
 function updateAvatar(dt){
-  const show=(tpView||kcOn)&&state!=='menu';
-  avatar.g.visible=show&&(tpDist>.9||kcOn);if(!show)return;   // hidden when the camera is pushed right up against you
+  const ext=kcOn||emoteT>0||state==='won';
+  const show=(tpView||ext)&&state!=='menu';
+  avatar.g.visible=show&&(tpDist>.9||ext);if(!show)return;   // hidden when the camera is pushed right up against you
   const g=avatar.g, k=Math.min(1,dt*12);
   g.position.copy(player.pos);g.rotation.y=player.yaw+Math.PI;
   avDie+=((state==='dead'?1:0)-avDie)*Math.min(1,dt*7);
@@ -26,6 +27,7 @@ function updateAvatar(dt){
   const sw=state!=='play'?0:!player.onGround?.55:moving?Math.sin(bob)*.75:0;
   avatar.gun.rotation.x+=((player.reloading>0&&state==='play'?.9:0)-avatar.gun.rotation.x)*k;
   avLeg+=(sw-avLeg)*k;avatar.legL.rotation.x=avLeg;avatar.legR.rotation.x=-avLeg;
+  emotePose(dt);
 }
 /* camera over the right shoulder; it slides in when a wall is behind you */
 const tpPivot=new THREE.Vector3(), tpBack=new THREE.Vector3(), tpHead=new THREE.Vector3();
@@ -80,7 +82,7 @@ function hitFrom(by){
 /* ---------- kill streaks ---------- */
 let streak=0, multi=0, multiT=-9;
 function killWord(head){
-  streak++;stats.best=Math.max(stats.best,streak);multi=time-multiT<3.5?multi+1:1;multiT=time;
+  streak++;stats.best=Math.max(stats.best,streak);streakReward(streak);multi=time-multiT<3.5?multi+1:1;multiT=time;
   const m=multi===2?'Double kill. ':multi===3?'Triple kill. ':multi>3?'Multi kill. ':'';
   const s=streak===5?'Killing spree. ':streak===10?'Unstoppable. ':'';
   if(m||s)setTimeout(()=>blip(1320,.14,.07),200);

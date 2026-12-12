@@ -9,7 +9,7 @@ const net={on:false,host:false,id:null,code:'',name:'',peer:null,conns:{},hostCo
 
 function cleanName(s){return String(s||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,12);}
 function netName(id){return id===net.id?'You':(net.players[id]&&cleanName(net.players[id].n))||'Someone';}
-function netBlank(name){return {n:name,x:0,y:0,z:0,yw:0,a:0,kn:0,k:0,d:0,tm:0,t:Date.now()};}
+function netBlank(name){return {n:name,x:0,y:0,z:0,yw:0,a:0,kn:0,k:0,d:0,tm:0,v:-1,t:Date.now()};}
 function netLib(){
   return new Promise((ok,no)=>{
     if(window.Peer)return ok();
@@ -87,7 +87,7 @@ function netTick(){
   if(net.host){
     Object.assign(net.players.h,netMe());
     for(const id in net.players)if(id!=='h'&&now-net.players[id].t>8000)netDrop(id);
-    const w={t:'w',ph:net.phase,r:net.round,map:mapIndex,mode,p:net.players};
+    const w={t:'w',ph:net.phase,r:net.round,map:mapIndex,mode,p:net.players,vo:net.opts};
     for(const id in net.conns)netTx(net.conns[id],w);
     netWorld(w);
   }else{
@@ -110,6 +110,7 @@ function netHostRx(from,m){
   if(!p)return;
   p.t=Date.now();
   if(m.t==='s'){p.x=+m.x||0;p.y=+m.y||0;p.z=+m.z||0;p.yw=+m.yw||0;p.a=m.a?1:0;p.kn=m.kn?1:0;p.ch=m.ch|0;return;}
+  if(m.t==='vote'){p.v=m.v>=0&&m.v<3?m.v|0:-1;return;}
   netRoute(from,m);
 }
 function netRoute(from,m){
@@ -118,6 +119,9 @@ function netRoute(from,m){
   else if(m.t==='shot'||m.t==='boom'){
     for(const id in net.conns)if(id!==from)netTx(net.conns[id],m);
     if(from!=='h')netFx(m);
+  }else if(m.t==='chat'||m.t==='ping'){
+    for(const id in net.conns)if(id!==from)netTx(net.conns[id],m);
+    if(from!=='h')netMsg(m);
   }else if(m.t==='died'&&net.phase==='play'){
     const v=net.players[from], k=m.by&&m.by!==from?net.players[m.by]:null;
     if(!v)return;
@@ -133,9 +137,10 @@ function netAll(m){for(const id in net.conns)netTx(net.conns[id],m);netClientRx(
 function netSend(m){if(!net.on)return;if(net.host)netRoute('h',m);else netTx(net.hostConn,m);}
 function netHostStart(){
   let n=0;for(const id in net.players){net.players[id].k=0;net.players[id].d=0;net.players[id].tm=n++%2;}   // teams are dealt out in turn
+  {const w=voteWinner();if(w>=0&&w!==mapIndex)setMapMode(w,mode);}   // the vote decides the map, if anyone voted
   net.round++;net.phase='play';netBegin();
 }
-function netHostLobby(){net.phase='lobby';netLobby();}
+function netHostLobby(){net.phase='lobby';voteOpts();netLobby();}
 
 /* ---------- every player: apply what arrives ---------- */
 function netClientRx(m,local){
@@ -146,6 +151,7 @@ function netClientRx(m,local){
     case 'hit':netHit(m);break;
     case 'shot':case 'boom':netFx(m);break;
     case 'kill':netKill(m);break;
+    case 'chat':case 'ping':netMsg(m);break;
     case 'end':netEnd(m);break;
     case 'full':netLost('That room is full.');break;
   }
@@ -153,7 +159,7 @@ function netClientRx(m,local){
 function netWorld(m){
   if(!m.p||typeof m.p!=='object')return;
   if(!net.host){
-    net.players=m.p;net.phase=m.ph;
+    net.players=m.p;net.phase=m.ph;net.opts=Array.isArray(m.vo)?m.vo.slice(0,3).map(v=>v|0):null;
     const okMap=Number.isInteger(m.map)&&m.map>=0&&m.map<MAPS.length, okMode=m.mode==='gun'||m.mode==='ffa'||m.mode==='team';
     if(okMap&&okMode){
       if(m.ph==='play'&&m.r!==net.myRound){net.myRound=m.r;state='menu';setMapMode(m.map,m.mode);netBegin();}

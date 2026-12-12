@@ -17,6 +17,7 @@ function setLoadout(){
 }
 function useSlot(s){
   if(state!=='play')return;
+  if(player.mounted)unmount();
   if(s===2){if(!player.knife)slots[curSlot].ammo=player.ammo;setKnife(true);return;}
   if(!player.knife&&s===curSlot)return;
   if(!player.knife)slots[curSlot].ammo=player.ammo;

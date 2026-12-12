@@ -158,6 +158,7 @@ function paintSky(M){
 const solids=[];   // meshes that block bullets and sight
 const boxes=[];    // {x0,x1,z0,z1,h} for movement; h is the height of the top
 const mapObjs=[];  // everything a map adds, removed when the map changes
+const zones=[];    // patches of lava (burns) and shallow water (slows): {kind,x0,x1,z0,z1}
 let neonEdges=false;
 function addBox(x,z,w,d,h,color,glow,t){
   const geo=new THREE.BoxGeometry(w,h,d);
@@ -579,23 +580,150 @@ function buildJungle(){
   scatter(12,()=>{const flip=rnd()<.5,len=3+rnd()*5,low=rnd()<.5;return {w:flip?len:1,d:flip?1:len,h:low?1.25:2.6+rnd(),color:moss[Math.floor(rnd()*4)],t:'stone'};},2);
   scatter(8,()=>{const s=1.2+rnd()*.6;return {w:s,d:s,h:1.25,color:0x7a7a66};},1.5);
 }
+function buildMoon(){
+  seed=51977;
+  const hull=0xd9dde2, dark=0x5a6068, rock=0x7a7d84;
+  // a ring of habitat domes joined by corridors round a landing pad
+  for(const [x,z,r] of [[-17,-15,4.2],[17,-15,3.6],[-17,15,3.6],[17,15,4.2]]){
+    addRound(x,z,r,2.6,hull);
+    const d=new THREE.Mesh(new THREE.SphereGeometry(r,18,10,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:hull,roughness:.5}));d.position.set(x,2.6,z);deco(d);
+    cyl(x,2.62,z,r+.06,r+.06,.14,0xe8641c);decoBox(x,1.3,z+(z<0?r*.86:-r*.86),1.2,2,.3,dark,0x0a2a33);
+  }
+  addBox(0,-15,22,2.2,2.4,hull,0,'metal');addBox(0,15,22,2.2,2.4,hull,0,'metal');   // corridors
+  for(const k of [-1,1]){addBox(k*17,0,2.2,6,2.4,hull,0,'metal');addBox(k*7,0,1,5,1.25,dark,0,'metal');}
+  cyl(0,.04,0,4.6,4.6,.08,0x3a3f46,0,28);ring(0,.1,0,4.2,0xe8c21a);ring(0,.1,0,2,0xe8c21a);   // landing pad
+  // a lander on the pad edge and a dish on a mast
+  addBox(0,-6.5,3,3,2.4,0xc9a23a,0,'metal');for(const [i,j] of [[-1,-1],[1,-1],[-1,1],[1,1]])decoBox(i*2,.6,-6.5+j*2,.14,1.3,.14,dark).rotation.z=i*.35;
+  cyl(0,3.1,-6.5,.5,1.3,1.4,dark,0,8);
+  addBox(24,-24,.5,.5,7,dark,0,'metal');{const m=cyl(24,7.4,-24,2.2,.3,.9,hull,0,16);m.rotation.x=.7;}
+  for(const [x,z] of [[-24,24],[24,24],[-24,-24]]){addBox(x,z,3.4,1.2,.5,dark,0,'metal');const p=decoBox(x,1.5,z,3.6,.1,2.2,0x2a4f9a,0x0a1a40);p.rotation.x=.5;}   // solar panels
+  scatter(14,()=>{const s=1.2+rnd()*1.4;return {w:s,d:s,h:rnd()<.55?1.25:2.4,color:rnd()<.5?0xb8bcc0:0xc9a23a,t:'metal'};},1.8);
+  scatter(12,()=>({w:1.6,d:1.6,h:1.1,make:(x,z)=>{const r=.7+rnd()*.8;boxes.push({x0:x-r*.7,x1:x+r*.7,z0:z-r*.7,z1:z+r*.7,h:r*1.1});const m=blob(x,r*.45,z,r,rock,1,.75,1,0);solids.push(m);}}),1.6);
+  for(let i=0;i<9;i++){const x=(rnd()*2-1)*27,z=(rnd()*2-1)*27,r=1+rnd()*1.6;ring(x,.05,z,r,0x5f636a);}                                   // small craters
+  backdrop(14,44,70,(x,z)=>blob(x,2,z,7+rnd()*8,0x6a6d74,1.4,.5+rnd()*.5,1.2,0));
+  {const e=new THREE.Mesh(new THREE.SphereGeometry(26,24,16),new THREE.MeshBasicMaterial({color:0x4a8ad0,fog:false}));e.position.set(-150,120,-260);deco(e,true);
+   const c=new THREE.Mesh(new THREE.SphereGeometry(26.3,24,16,0,Math.PI*2,.4,1),new THREE.MeshBasicMaterial({color:0xf3f6f8,fog:false,transparent:true,opacity:.7}));c.position.copy(e.position);deco(c,true);}   // the Earth
+  for(const [x,z] of [[-10,-10],[10,10],[-10,10],[10,-10]])lightPost(x,z,5,0xbfe0ff,1.1);
+}
+function buildBeach(){
+  seed=73301;
+  const wood=0x7a5a3a, sand=0xd9c08a;
+  // a wrecked ship lying across the middle, broken in two so you can cut through
+  for(const k of [-1,1]){
+    addBox(k*8.5,-2,11,5,3.2,wood,0,'planks');addBox(k*8.5,-2,9,3.4,4.6,0x6a4a2e,0,'planks');      // hull halves and cabins
+    addBox(k*15,-2,2.4,3,2,wood,0,'planks');
+    addBox(k*8,-2,.5,.5,10,0x5a4028);decoBox(k*8,7.5,-2,.2,.2,6,0x5a4028);                          // masts and yards
+    const sail=decoBox(k*8,5.6,-2,.08,3.4,5,0xe8e0c8);sail.rotation.y=k*.25;
+  }
+  decoBox(0,.4,-2,6,.5,4.4,0x4a3320,0,'planks');
+  for(const [x,z,w,d] of [[-8,-18,12,7],[6,14,10,6],[-24,6,6,9]]){   // tide pools: wading through slows you down
+    const m=decoBox(x,.03,z,w,.05,d,0x3aa0c8,0x0a3a4a);m.material.transparent=true;m.material.opacity=.75;zones.push({kind:'water',x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2});
+  }
+  // beach huts, a pier and a lifeguard tower
+  for(const [x,z,c] of [[-22,18,0xe8a03a],[-14,22,0x3a8ad0],[22,20,0xd0392b]]){addBox(x,z,4,4,2.6,0xf1ead8,0,'planks');roof(x,z,4,4,2.6,1.6,c);decoBox(x,1.05,z-2.04,1,2.1,.1,c);}
+  addBox(20,-22,3,14,.9,wood,0,'planks');for(let z=-28;z<=-16;z+=4)for(const i of [-1,1])decoBox(20+i*1.4,.9,z,.2,1.8,.2,0x5a4028);   // pier
+  for(const i of [-1,1])for(const j of [-1,1])addBox(-22+i*1.1,-16+j*1.1,.3,.3,3,0x8a6a45);
+  addBox(-22,-16,3,3,.4,0xf1ead8).position.y=3.2;decoBox(-22,4.3,-16,3.2,1.6,3.2,0xd0392b);
+  for(const [x,z] of [[-27,-4],[-10,-12],[9,10],[26,6],[-4,12],[14,-12],[-18,6],[3,24],[27,-10],[-27,27]])palm(x,z);
+  scatter(10,()=>({w:1.8,d:1.8,h:1.2,make:(x,z)=>{const r=.8+rnd()*.9;boxes.push({x0:x-r*.7,x1:x+r*.7,z0:z-r*.7,z1:z+r*.7,h:r*1.1});const m=blob(x,r*.4,z,r,0x8a8478,1,.75,1,0);solids.push(m);}}),1.8);
+  scatter(8,()=>({w:1.3,d:1.3,h:1.3,color:0xb08a58,t:'crate'}),1.5);
+  scatter(6,()=>asBarrel(0x7a5a3a),1.2);
+  scatter(5,()=>({w:2.6,d:1.1,h:.9,make:(x,z)=>{addBox(x,z,2.6,1.1,.9,[0xd0392b,0x3a8ad0,0xe8c03a][Math.floor(rnd()*3)]);decoBox(x,.95,z,2.2,.12,.7,0xf1ead8);}}),1.6);   // upturned boats
+  for(let i=0;i<8;i++){const x=(rnd()*2-1)*28,z=(rnd()*2-1)*28;cyl(x,1.1,z,.04,.04,2.2,0xf1ead8);const u=cyl(x,2.2,z,0,1.3,.5,i%2?0xd0392b:0xe8c03a,0,8);}   // parasols
+  backdrop(10,60,110,(x,z)=>{blob(x,1,z,6+rnd()*6,sand,1.6,.3,1.3,0);if(rnd()<.6)blob(x,4,z,4,0x3f7a34,1,1.2,1);});
+  clouds(8,0xffffff);
+}
+function buildRoof(){
+  seed=41233;
+  const conc=0x8a8f94, unit=0xb8bcc0, brick=0x8a4a3a;
+  // stair houses, water tanks, vents and billboards across a city rooftop
+  for(const [x,z] of [[-20,-20],[20,20]]){addBox(x,z,6,5,3.4,brick,0,'stone');decoBox(x,3.5,z,6.4,.2,5.4,0x3a3f46);decoBox(x+(x<0?3.04:-3.04),1.05,z,.1,2.1,1.1,0x2a3036);}
+  for(const [x,z] of [[18,-18],[-18,18]]){
+    for(const i of [-1,1])for(const j of [-1,1])addBox(x+i*1.3,z+j*1.3,.3,.3,3,0x3a3f46);
+    const t=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,3,16),new THREE.MeshStandardMaterial({color:0x7a5a3a,roughness:.9,map:tex('planks')}));t.position.set(x,4.5,z);deco(t);
+    cyl(x,6.5,z,0,2.4,1.2,0x4a4f58,0,16);
+  }
+  for(const k of [-1,1]){
+    addBox(k*8,0,1,12,1.25,conc,0,'concrete');addBox(0,k*10,10,1,1.25,conc,0,'concrete');                 // low dividing walls
+    addBox(k*26,k*2,3,8,2.6,unit,0,'metal');decoBox(k*26,2.7,k*2,2.2,.2,7,0x3a3f46);                      // long air handlers
+    addBox(-k*4,k*22,.4,.4,6,0x3a3f46);addBox(-k*12,k*22,.4,.4,6,0x3a3f46);
+    decoBox(-k*8,5.4,k*22,10,3.4,.3,k>0?0xe83e8c:0x25c2d6,k>0?0x5a1030:0x0a4a52);                         // lit billboards
+    lamp(-k*8,4,k*20,k>0?0xff6ab0:0x6ae8ff,1.2);
+  }
+  addBox(0,0,5,5,.6,0x3a3f46,0,'metal');decoBox(0,.64,0,4.4,.06,4.4,0x8fc4e0,0x1a3a4a);                   // skylight
+  scatter(12,()=>{const s=1.6+rnd()*1.2;return {w:s,d:s,h:1.25,color:unit,t:'metal',after:(m,x,z,o)=>{cyl(x,1.3,z,o.w*.32,o.w*.32,.12,0x2a3036,0,14);}};},1.8);   // AC units
+  scatter(8,()=>({w:.9,d:.9,h:2.4,make:(x,z)=>{addRound(x,z,.4,2.2,0x9aa0a8);cyl(x,2.4,z,.6,.6,.3,0x6a7078,0,10);}}),1.5);                                       // vent stacks
+  scatter(6,()=>({w:1.3,d:1.3,h:1.3,color:0xb08a58,t:'crate'}),1.5);
+  for(let i=0;i<5;i++){const x=(rnd()*2-1)*26,z=(rnd()*2-1)*26;cyl(x,1.6,z,.05,.05,3.2,0x2a3036);decoBox(x,3,z,1.4,.05,.05,0x2a3036);decoBox(x,2.6,z,1,.05,.05,0x2a3036);}   // aerials
+  backdrop(26,48,95,(x,z)=>{const h=18+rnd()*46,w=10+rnd()*10;decoBox(x,h/2-22,z,w,h,w,0x1e2530,0x1a1608,'windows');});
+  clouds(4,0x4a4a6a);
+}
+function buildVolcano(){
+  seed=90011;
+  const basalt=0x2a2624, ash=0x3a3431, glow=0xff5a1a;
+  const lava=(x,z,w,d)=>{const m=decoBox(x,.04,z,w,.06,d,0xff7a1a,0xff4a00);m.material.emissiveIntensity=1.4;lamp(x,1.2,z,0xff6a2a,1.3);zones.push({kind:'lava',x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2});};
+  lava(0,0,5,5);lava(-18,14,7,3);lava(17,-15,3,8);lava(-14,-20,4,4);lava(20,18,5,3);
+  // basalt columns in clusters, a forge in the middle and broken bridges
+  for(const [cx,cz] of [[-10,8],[10,-8],[-22,-8],[22,6],[0,-22],[0,22],[-8,-12],[9,13]]){
+    for(let i=0;i<4;i++){const x=cx+(rnd()-.5)*3.4,z=cz+(rnd()-.5)*3.4,h=1.25+Math.floor(rnd()*4)*1.25;const m=addRound(x,z,.75,h,basalt);m.material.flatShading=true;}
+  }
+  for(const k of [-1,1]){
+    addBox(k*5,0,1.2,9,2.6,ash,0,'stone');addBox(0,k*5,3.4,1.2,1.25,ash,0,'stone');
+    addBox(k*15,k*-2,8,1.4,1.25,ash,0,'stone');addBox(k*-3,k*15,1.4,8,2.6,ash,0,'stone');
+    addBox(k*26,k*24,4,4,5,basalt,0,'stone');decoBox(k*26,5.2,k*24,2.4,.5,2.4,0xff7a1a,0xff4a00);
+  }
+  scatter(12,()=>({w:2,d:2,h:1.4,make:(x,z)=>{const r=.9+rnd()*1.1;boxes.push({x0:x-r*.7,x1:x+r*.7,z0:z-r*.7,z1:z+r*.7,h:r*1.1});const m=blob(x,r*.45,z,r,rnd()<.5?basalt:0x4a3a34,1,.8,1,0);solids.push(m);}}),1.8);
+  scatter(6,()=>({w:1.3,d:1.3,h:1.3,color:0x5a4a3a,t:'crate'}),1.5);
+  backdrop(9,60,100,(x,z,i)=>{const h=30+rnd()*30;cyl(x,h/2-4,z,5,26+rnd()*14,h,0x2a2220,0,7);if(i%3===0){cyl(x,h-3.6,z,5.4,5.4,.5,0xff5a1a,0xff3a00,7);}});
+  clouds(6,0x3a2a2a);
+}
+function buildPines(){
+  seed=33019;
+  const log=0x6b4a2e;
+  // log cabins round a frozen pond, with a watchtower and a camp
+  for(const [x,z,s] of [[-18,-16,1],[18,-14,1],[-16,18,-1],[20,16,-1]])house(x,z,7,5.5,3,log,0x8a3a2a,s);
+  cyl(0,.03,0,6.5,6.5,.06,0xbfe0f2,0x0a2030,28);ring(0,.08,0,6.5,0xf3f6f8);
+  for(const i of [-1,1])for(const j of [-1,1])addBox(26+i*1.2,-26+j*1.2,.35,.35,6,log);
+  addBox(26,-26,3.4,3.4,.4,log,0,'planks').position.y=5.2;roof(26,-26,3.4,3.4,7.4,1.6,0x4a5a3a);
+  fence(-28,2,-12,2);fence(12,-2,28,-2);fence(-4,-28,-4,-14);fence(4,14,4,28);
+  for(const [x,z] of [[-9,-9],[9,9]]){addBox(x,z,2.4,1,1.1,log,0,'planks');decoBox(x,1.4,z,2.6,.5,1.2,0xf3f6f8);}   // log piles under snow
+  for(const [x,z] of [[-8,8],[8,-9]]){cyl(x,.2,z,.9,1,.4,0x4a4a48,0,8);const f=cyl(x,.7,z,0,.5,1,0xff8a2a,0xff5a00,6);lamp(x,1.6,z,0xffa050,1.4);}   // camp fires
+  let n=0,tries=0;
+  while(n<26&&tries<600){
+    tries++;const x=(rnd()*2-1)*(HALF-4),z=(rnd()*2-1)*(HALF-4);
+    if(Math.hypot(x,z)<8)continue;
+    let ok=true;for(let i=4;i<boxes.length;i++){const b=boxes[i];if(x-2<b.x1&&x+2>b.x0&&z-2<b.z1&&z+2>b.z0){ok=false;break;}}
+    if(!ok)continue;
+    tree(x,z,false);blob(x,5.4,z,.9,0xf3f6f8,1.2,.3,1.2);n++;
+  }
+  scatter(10,()=>({w:2,d:2,h:1.2,make:(x,z)=>{const r=.8+rnd()*.9;boxes.push({x0:x-r*.7,x1:x+r*.7,z0:z-r*.7,z1:z+r*.7,h:r*1.1});const m=blob(x,r*.4,z,r,0x8f9aa2,1,.75,1,0);solids.push(m);blob(x,r*.95,z,r*.7,0xf3f6f8,1,.3,1);}}),1.8);
+  scatter(7,()=>({w:1.3,d:1.3,h:1.3,color:0xb08a58,t:'crate'}),1.5);
+  backdrop(34,40,75,(x,z)=>{for(const [y,r,hh] of [[4,3.2,5],[7,2.4,4.4],[9.6,1.5,3.6]])cyl(x,y,z,0,r,hh,0x2a5a3a,0,7);});
+  backdrop(8,95,130,(x,z)=>{const h=40+rnd()*30;cyl(x,h/2-6,z,0,34+rnd()*16,h,0x8f9eb0,0,6);cyl(x,h-12,z,0,12,14,0xf3f6f8,0,6);});
+  clouds(6,0xf4f6f7);
+}
 const MAPS=[
- {name:'Container Yard',desc:'Open daylight yard with long sight lines.',count:7,sky:0xa9bcc6,zen:0x5f86a8,fog:[30,110],ground:'asphalt',floor:'#474f53',out:0x3f474b,line:'rgba(242,180,44,.6)',hemi:[0xdfeaf0,0x4a4a40,.85],sun:[0xfff0d0,.95],sunPos:[30,50,20],wall:0x8a9296,wallT:'concrete',wallH:5,build:buildYard},
+ {name:'Container Yard',desc:'Open daylight yard with long sight lines.',count:7,sky:0xa9bcc6,zen:0x5f86a8,fog:[30,110],ground:'asphalt',floor:'#474f53',out:0x3f474b,line:'rgba(242,180,44,.6)',hemi:[0xdfeaf0,0x4a4a40,.85],sun:[0xfff0d0,.95],sunPos:[30,50,20],wall:0x8a9296,wallT:'concrete',wallH:5,pads:2,zip:[-25,-25,24,24,8.5],build:buildYard},
  {name:'Night Depot',desc:'Dark warehouse. Pillars, racks and tight lanes.',count:9,sky:0x0c121c,zen:0x05070c,fog:[10,60],ground:'concrete',floor:'#2f353c',out:0x0c121c,line:'rgba(230,170,40,.55)',hemi:[0x8ea3c4,0x1c2026,.6],sun:[0x9db8ff,.25],sunPos:[10,60,10],wall:0x3a424c,wallT:'metal',wallH:9.5,roof:true,camY:7,build:buildDepot},
- {name:'Desert Ruins',desc:'A maze of broken sandstone walls.',count:10,sky:0xe8c796,zen:0x6fa8d0,fog:[35,130],ground:'sand',floor:'#b89868',out:0xb89868,line:'',hemi:[0xfff1d6,0x8a6a40,.72],sun:[0xffe0a8,.85],sunPos:[40,45,-20],wall:0xb89464,wallT:'stone',wallH:4,build:buildRuins},
+ {name:'Desert Ruins',desc:'A maze of broken sandstone walls.',count:10,sky:0xe8c796,zen:0x6fa8d0,fog:[35,130],ground:'sand',floor:'#b89868',out:0xb89868,line:'',hemi:[0xfff1d6,0x8a6a40,.72],sun:[0xffe0a8,.85],sunPos:[40,45,-20],wall:0xb89464,wallT:'stone',wallH:4,turrets:1,build:buildRuins},
  {name:'Ghost Town',desc:'A main street, alleys and porches at sunset.',count:8,sky:0xe9a36c,zen:0x5a5a8a,fog:[30,120],ground:'dirt',floor:'#a8845a',out:0xa07a52,line:'',hemi:[0xffd9b0,0x70503a,.85],sun:[0xffb070,1],sunPos:[60,22,10],wall:0x7a5a40,wallT:'planks',wallH:4.5,build:buildTown},
  {name:'Green Village',desc:'Cottages, a market square, a barn and fenced fields.',count:8,sky:0xbfe0f2,zen:0x4a90d0,fog:[40,140],ground:'grass',floor:'#5d8a4a',out:0x5d8a4a,line:'',hemi:[0xeaf6ff,0x5a7a40,.9],sun:[0xfff2c8,1],sunPos:[35,50,25],wall:0x9a9a8a,wallT:'stone',wallH:2.6,build:buildVillage},
- {name:'Frozen Harbor',desc:'Ships and crates in thick, icy fog.',count:9,sky:0xdfe9f0,zen:0xa8c0d0,fog:[10,56],ground:'snow',floor:'#c9d5dc',out:0x4a6478,line:'',hemi:[0xffffff,0x8fa3b0,.95],sun:[0xe6f2ff,.6],sunPos:[-30,40,30],cam:[-27,10,27],wall:0x9aa8b2,wallT:'concrete',wallH:3,build:buildHarbor},
- {name:'Neon Arena',desc:'A mirrored arena lit in pink and cyan.',count:10,sky:0x120a24,zen:0x03020a,fog:[22,90],ground:'neon',floor:'#15131f',out:0x07060f,line:'rgba(255,60,200,.7)',hemi:[0x8a7ad0,0x15101f,.55],sun:[0xb0a0ff,.3],sunPos:[20,60,-20],wall:0x14121f,wallT:'metal',wallH:7,stars:true,neon:true,build:buildArena},
- {name:'Castle Keep',desc:'Curtain walls, four gates and corner towers.',count:9,sky:0x9aa7b0,fog:[30,100],floor:'#6d7466',line:'rgba(40,50,40,.3)',hemi:[0xdfe6ea,0x4a4f48,.95],sun:[0xfff2d8,.75],wall:0x7c8186,zen:0x5f7f9c,ground:'dirt',out:0x596052,sunPos:[30,45,25],wallT:'stone',wallH:7,build:buildCastle},
+ {name:'Frozen Harbor',desc:'Ships and crates in thick, icy fog.',count:9,sky:0xdfe9f0,zen:0xa8c0d0,fog:[10,56],ground:'snow',floor:'#c9d5dc',out:0x4a6478,line:'',hemi:[0xffffff,0x8fa3b0,.95],sun:[0xe6f2ff,.6],sunPos:[-30,40,30],cam:[-27,10,27],wall:0x9aa8b2,wallT:'concrete',wallH:3,turrets:1,build:buildHarbor},
+ {name:'Neon Arena',desc:'A mirrored arena lit in pink and cyan.',count:10,sky:0x120a24,zen:0x03020a,fog:[22,90],ground:'neon',floor:'#15131f',out:0x07060f,line:'rgba(255,60,200,.7)',hemi:[0x8a7ad0,0x15101f,.55],sun:[0xb0a0ff,.3],sunPos:[20,60,-20],wall:0x14121f,wallT:'metal',wallH:7,stars:true,neon:true,pads:4,build:buildArena},
+ {name:'Castle Keep',desc:'Curtain walls, four gates and corner towers.',count:9,sky:0x9aa7b0,fog:[30,100],floor:'#6d7466',line:'rgba(40,50,40,.3)',hemi:[0xdfe6ea,0x4a4f48,.95],sun:[0xfff2d8,.75],wall:0x7c8186,zen:0x5f7f9c,ground:'dirt',out:0x596052,sunPos:[30,45,25],wallT:'stone',wallH:7,pads:2,turrets:2,build:buildCastle},
  {name:'Metro Station',desc:'Two trains, platforms and pillars underground.',count:9,sky:0x14161b,fog:[14,72],floor:'#56585a',line:'rgba(232,194,26,.35)',hemi:[0xa9b2c0,0x24262b,.65],sun:[0xcfd8ff,.25],wall:0x3a3d44,zen:0x06070a,ground:'concrete',out:0x14161b,sunPos:[10,60,10],wallT:'concrete',wallH:9.5,roof:true,camY:7,build:buildMetro},
- {name:'Jungle Temple',desc:'Trees, mossy ruins and a temple you can climb.',count:10,sky:0x9cc7a0,fog:[18,75],floor:'#4d6b3c',line:'rgba(20,50,20,.25)',hemi:[0xe6ffd8,0x3a5230,1],sun:[0xfff6c8,.85],wall:0x5f6f4c,zen:0x4f96b8,ground:'grass',out:0x3f5a32,sunPos:[35,50,-20],wallT:'stone',wallH:5,build:buildJungle}
+ {name:'Jungle Temple',desc:'Trees, mossy ruins and a temple you can climb.',count:10,sky:0x9cc7a0,fog:[18,75],floor:'#4d6b3c',line:'rgba(20,50,20,.25)',hemi:[0xe6ffd8,0x3a5230,1],sun:[0xfff6c8,.85],wall:0x5f6f4c,zen:0x4f96b8,ground:'grass',out:0x3f5a32,sunPos:[35,50,-20],wallT:'stone',wallH:5,zip:[0,-10,2,24,7],build:buildJungle},
+ {name:'Moon Base',desc:'Habitat domes, a landing pad and craters under the Earth.',count:8,sky:0x0a0c12,zen:0x000000,fog:[40,150],ground:'sand',floor:'#73767d',out:0x6a6d74,line:'',hemi:[0xdfe6f2,0x3a3d44,.7],sun:[0xffffff,.75],sunPos:[40,35,20],wall:0x6a6d74,wallT:'stone',wallH:3,stars:true,grav:.5,pads:3,turrets:1,build:buildMoon},
+ {name:'Shipwreck Beach',desc:'A broken ship on the sand, palms, huts and a pier.',count:8,sky:0xbfe6f5,zen:0x2f8ad8,fog:[45,150],ground:'sand',floor:'#d9c08a',out:0x2f8ab0,line:'',hemi:[0xffffff,0xb89a60,.9],sun:[0xfff2c8,1],sunPos:[30,55,-15],wall:0xc9b07a,wallT:'stone',wallH:1.6,turrets:1,build:buildBeach},
+ {name:'City Rooftop',desc:'Air units, water tanks and billboards high above the city at night.',count:9,sky:0x1a1c30,zen:0x05060e,fog:[30,120],ground:'concrete',floor:'#4a4f58',out:0x0a0c14,line:'rgba(232,194,26,.3)',hemi:[0xa9b2e0,0x2a2630,.7],sun:[0xc8d0ff,.45],sunPos:[-20,50,30],wall:0x5a5f68,wallT:'concrete',wallH:1.4,stars:true,pads:3,zip:[-24,-10,24,10,6.5],build:buildRoof},
+ {name:'Volcano Forge',desc:'Basalt columns and glowing lava under a red sky.',count:10,sky:0x5a1f14,zen:0x140808,fog:[22,95],ground:'dirt',floor:'#3a3330',out:0x2a2220,line:'',hemi:[0xffb48a,0x3a1a10,.9],sun:[0xff9a5a,.7],sunPos:[-30,30,-30],wall:0x2a2624,wallT:'stone',wallH:5,turrets:1,build:buildVolcano},
+ {name:'Pine Lodge',desc:'Log cabins, a frozen pond and a snowy pine forest.',count:9,sky:0xdbe8f2,zen:0x7fa8d0,fog:[30,115],ground:'snow',floor:'#e3ebf0',out:0xdfe7ec,line:'',hemi:[0xffffff,0x9fb0c0,.95],sun:[0xfff0d8,.8],sunPos:[-35,35,25],wall:0x6b4a2e,wallT:'planks',wallH:2.4,zip:[22,-22,-12,12,7.5],build:buildPines}
 ];
 let mapIndex=0;
 function loadMap(i){
   mapIndex=i;const M=MAPS[i];
   for(const o of mapObjs){scene.remove(o);o.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material)c.material.dispose();});}
-  mapObjs.length=0;solids.length=0;boxes.length=0;clearDecals();
+  mapObjs.length=0;solids.length=0;boxes.length=0;zones.length=0;clearDecals();
   scene.background=new THREE.Color(M.sky);scene.fog=new THREE.Fog(M.sky,M.fog[0],M.fog[1]);
   hemi.color.setHex(M.hemi[0]);hemi.groundColor.setHex(M.hemi[1]);hemi.intensity=M.hemi[2];
   sun.color.setHex(M.sun[0]);sun.intensity=M.sun[1];paintSky(M);
@@ -621,6 +749,7 @@ function buildNav(){
   for(let j=0;j<NAV;j++)for(let i=0;i<NAV;i++){
     const x=i-HALF+.5,z=j-HALF+.5;let b=0;
     for(const o of boxes){if(x>o.x0-pad&&x<o.x1+pad&&z>o.z0-pad&&z<o.z1+pad){b=1;break;}}
+    if(!b)for(const o of zones)if(o.kind==='lava'&&x>o.x0-.3&&x<o.x1+.3&&z>o.z0-.3&&z<o.z1+.3){b=1;break;}   // bots walk round lava
     navBlocked[j*NAV+i]=b;
   }
 }
@@ -697,6 +826,7 @@ function freeSpot(minDist){
     const x=(Math.random()*2-1)*(HALF-3), z=(Math.random()*2-1)*(HALF-3);
     if(Math.hypot(x-player.pos.x,z-player.pos.z)<minDist)continue;
     let inside=false;for(const b of boxes){if(x>b.x0-1&&x<b.x1+1&&z>b.z0-1&&z<b.z1+1){inside=true;break;}}
+    if(!inside)for(const o of zones)if(o.kind==='lava'&&x>o.x0-1&&x<o.x1+1&&z>o.z0-1&&z<o.z1+1){inside=true;break;}
     if(!inside)return {x,z};
   }
   return {x:0,z:0};

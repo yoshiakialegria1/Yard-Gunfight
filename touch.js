@@ -46,6 +46,7 @@ function press(act,el,t){
   else if(act==='reload')reload();
   else if(act==='nade')throwNade();
   else if(act==='swap')nextSlot();
+  else if(act==='use')useKey();
   else if(act==='smoke')throwNade('smoke');
   else if(act==='flash')throwNade('flash');
   else if(act==='aim'){if(!player.knife)zooming=!zooming;}

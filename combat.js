@@ -9,7 +9,8 @@ function killBot(e,by,head){
   const near=Math.hypot(e.g.position.x-player.pos.x,e.g.position.z-player.pos.z)<28;
   if(by===player||near)sfx.down(e.type);
   killFeed(by===player?'You':by&&by.name||'',e.name,by===player);
-  e.alive=false;e.deaths++;e.dying=.5;e.respawn=time+2.2;if(mode==='surv')wave.killed++;
+  lastKill={x:e.g.position.x,z:e.g.position.z,at:performance.now()};
+  e.alive=false;e.deaths++;e.dying=.5;e.respawn=time+2.2;if(isSurv())wave.killed++;
   if(e.boss&&by===player)bossDown();
   for(const m of e.mats)m.emissive.setHex(0);
   tmpA.set(e.g.position.x,1.3*e.s,e.g.position.z);puff(tmpA,0xf2b42c,.5,.2);
@@ -41,9 +42,10 @@ function credit(by,head){
     blip(660,.09,.08);setTimeout(()=>blip(990,.12,.08),90);
     feed(killWord(head)+'<span>'+player.kills+(player.kills===1?' kill':' kills')+'</span>');
     if(mode==='gun'&&player.kills>=GUN_GOAL){finish(player);return;}
+    if(mode==='race'&&raceKill())return;
   }else if(by){
     by.kills++;if(mode==='team')teamScore[by.team?1:0]++;
-    if(mode==='gun'&&player.deaths>=GUN_LIVES){finish(by);return;}   // out of lives
+    if(isHunt()&&player.deaths>=GUN_LIVES){finish(by);return;}   // out of lives
   }
   if(mode==='ffa'&&by&&(by===player?player.kills:by.kills)>=FFA_GOAL){finish(by);return;}
   if(mode==='team'&&(teamScore[0]>=TEAM_GOAL||teamScore[1]>=TEAM_GOAL)){finish(by);return;}
@@ -70,11 +72,11 @@ function fire(follow){
   const g=GUNS[player.level];
   if(player.reloading>0||(!follow&&player.cool>0))return;
   if(player.ammo<=0){player.burstLeft=0;dryFire();return;}
-  player.ammo--;player.cool=g.rate;if(perk!=='quiet')player.noiseT=time;player.safeT=0;stats.shots++;stats.pending=true;vmKick=Math.min(1,vmKick+g.kick*8);
+  player.ammo--;player.cool=g.rate;if(perk!=='quiet'&&!g.sil)player.noiseT=time;player.safeT=0;stats.shots++;stats.pending=true;vmKick=Math.min(1,vmKick+g.kick*8);
   if(g.burst&&!follow){player.burstLeft=g.burst-1;player.burstT=.07;}
   // recoil climbs while you fire and settles back when you stop
   if(!reduced){player.recoil=Math.min(.3,player.recoil+g.kick*.45);player.recoilYaw+=(Math.random()-.5)*g.kick*.35;}
-  if(g.flame)hiss('bandpass',800,350,.14,.13);else bang(g.pitch,.28,.12+.14/g.pitch*.5);
+  if(g.flame)hiss('bandpass',800,350,.14,.13);else bang(g.pitch*(g.sil?1.5:1),g.sil?.1:.28,.12+.14/g.pitch*.5);
   if(g.pierce)sfx.rail();
   if(g.pellets>1&&!g.auto&&!g.nopump)sfx.pump();
   flash.visible=true;flashT=.05;
@@ -172,11 +174,12 @@ function hurtPlayer(d,by){
   d=soak(d);player.hp-=d;player.lastHurt=time;hitFrom(by);if(player.hp>0)sfx.hurt();else sfx.die();$('hurt').style.opacity=Math.min(1,.35+d/40);
   if(player.hp<=0){
     killFeed(by&&by.name||'','You',false,true);
-    player.hp=0;player.deaths++;state='dead';killer=by&&by.g?by:null;careerEvent({death:1});respawnAt=mode==='elim'?Infinity:time+2.5;trigger=false;
+    lastKill={x:player.pos.x,z:player.pos.z,at:performance.now()};
+    player.hp=0;player.deaths++;state='dead';killer=by&&by.g?by:null;careerEvent({death:1});adaptDeath();respawnAt=mode==='elim'?Infinity:time+2.5;trigger=false;
     feed((by&&by.name?by.name+' got you. ':'You went down. ')+'<span>'+(mode==='elim'?'Out until the next round':'Back in 2 seconds')+'</span>');
     if(net.on)netSend({t:'died',by:by&&by.netId||null});
     else if(by)credit(by,false);
-    if(mode==='surv'&&state!=='won'){finish(by);return;}
+    if(isSurv()&&state!=='won'){finish(by);return;}
   }
   hud();
 }

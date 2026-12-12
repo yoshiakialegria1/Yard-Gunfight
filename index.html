@@ -17,6 +17,10 @@
   <div id="hurt"></div>
   <div id="flashfx"></div>
   <div id="warn" hidden>Grenade</div>
+  <div id="prompt" hidden></div>
+  <div id="finale" hidden>Final kill</div>
+  <div id="chatlog"></div>
+  <input id="chatin" type="text" maxlength="80" placeholder="Say something, then press Enter" hidden>
   <div id="killcam" hidden></div>
   <div id="cross"><i></i><i></i><i></i><i></i></div>
   <div id="hit"></div>
@@ -40,6 +44,7 @@
   <button type="button" class="tb" id="t-nade" data-act="nade">Nade 2</button>
   <button type="button" class="tb sm" id="t-smoke" data-act="smoke">Smoke</button>
   <button type="button" class="tb sm" id="t-flash" data-act="flash">Flash</button>
+  <button type="button" class="tb sm" id="t-use" data-act="use">Use</button>
   <button type="button" class="tb" id="t-reload" data-act="reload">Reload</button>
   <button type="button" class="tb" id="t-aim" data-act="aim">Aim</button>
   <button type="button" class="tb" id="t-crouch" data-act="crouch">Crouch</button>
@@ -58,8 +63,10 @@
         <button class="btn primary" id="btn-solo" type="button">Play solo</button>
         <button class="btn" id="btn-mp" type="button">Multiplayer</button>
         <button class="btn ghost" id="btn-career" type="button">Career</button>
+        <button class="btn ghost" id="btn-settings" type="button">Settings</button>
         <button class="btn ghost" id="btn-how" type="button">How to play</button>
       </div>
+      <p id="rankline"></p>
       <p id="daily" hidden><b>Daily challenge</b> <span id="dailytext"></span> <em id="dailyprog"></em></p>
       <ul class="facts">
         <li><b id="f-guns">22</b> guns</li>
@@ -84,6 +91,9 @@
         <dt>G / B / F</dt><dd>Throw a frag grenade, a smoke grenade (bots cannot see through it) or a flash (bots nearby can barely aim for a few seconds).</dd>
         <dt>Pickups</dt><dd>Green is health, yellow is ammo, blue is armour. Shoot red barrels to blow them up; wooden crates break.</dd>
         <dt>V</dt><dd>Switch between first-person and third-person view.</dd>
+        <dt>E</dt><dd>Use a mounted gun. Walk onto a glowing pad to be launched, or into a zip-line pole to ride it; jump to let go.</dd>
+        <dt>T</dt><dd>Wave or dance. In a room, H marks the spot you are looking at for the others and Enter opens the chat.</dd>
+        <dt>Streaks</dt><dd>3 kills in one life gives a radar sweep, 5 an air strike, 7 armour and ammo.</dd>
         <dt>Bots</dt><dd>They throw grenades too: a red ring on the ground shows where one will go off. Hurt bots run for health packs, and team-mates work in pairs.</dd>
         <dt>Tab</dt><dd>Hold to see the scoreboard.</dd>
         <dt>Minimap</dt><dd>You are the yellow arrow, team-mates are blue. Enemies show in red when they are close or have just fired.</dd>
@@ -181,6 +191,7 @@
       <ul id="lplayers"></ul>
       <div class="setrow"><span class="lbl">Mode</span><strong id="lmode"></strong><button class="btn small" id="btn-lmode" type="button">Change</button></div>
       <div class="setrow"><span class="lbl">Map</span><strong id="lmap"></strong><button class="btn small" id="btn-lmap" type="button">Change</button></div>
+      <div class="setrow" id="lvotes" hidden><span class="lbl">Vote</span><div class="picks" id="lvotebtns" role="group" aria-label="Vote for the next map"></div></div>
       <div class="setrow"><span class="lbl">Weapon</span><strong id="lgun"></strong><button class="btn small" id="btn-lgun" type="button">Change</button></div>
       <p id="lmsg" role="status"></p>
       <div class="actions">
@@ -199,15 +210,35 @@
       <div class="oboard"><div class="lbl ohead" id="phead"></div><table class="otable" id="ptable"></table></div>
       <div class="actions">
         <button class="btn" id="btn-quit" type="button">Main menu</button>
+        <button class="btn" id="btn-psettings" type="button">Settings</button>
         <button class="btn primary" id="btn-resume" type="button">Resume</button>
       </div>
     </section>
 
     <!-- match over -->
+    <section class="screen" id="scr-settings" hidden>
+      <h1>Settings</h1>
+      <div class="setrow"><label class="lbl" for="s-fov">Field of view</label><input id="s-fov" type="range" min="60" max="110" step="1"><strong id="s-fovv"></strong></div>
+      <div class="setrow"><label class="lbl" for="s-sens">Look speed</label><input id="s-sens" type="range" min="0.3" max="3" step="0.1"><strong id="s-sensv"></strong></div>
+      <div class="setrow"><span class="lbl">Graphics</span><div class="picks" id="s-quality" role="group" aria-label="Graphics quality"></div></div>
+      <div class="setrow"><span class="lbl">Crosshair</span><div class="picks" id="s-cross" role="group" aria-label="Crosshair style"></div></div>
+      <div class="setrow"><span class="lbl">Colour</span><div class="picks" id="s-crosscol" role="group" aria-label="Crosshair colour"></div></div>
+      <div class="setrow"><span class="lbl">Bots</span><div class="picks" id="s-bots" role="group" aria-label="Bot options"></div></div>
+      <h2 class="sub2">Keys</h2>
+      <p class="hint">Click a key, then press the one you want instead. Esc cancels. A controller also works in a match: sticks move and aim, the triggers aim and fire.</p>
+      <div id="s-keys"></div>
+      <div class="actions">
+        <button class="btn" id="btn-keys-reset" type="button">Reset keys</button>
+        <button class="btn primary" id="btn-settings-back" type="button">Back</button>
+      </div>
+    </section>
+
     <section class="screen" id="scr-career" hidden>
       <p class="kicker">Saved in this browser</p>
       <h1>Career</h1>
       <dl id="cstats"></dl>
+      <h2 class="sub2">Achievements</h2>
+      <ul id="cach"></ul>
       <h2 class="sub2">Outfit</h2>
       <p class="hint">The colour your character wears in third-person view. Original keeps the character's own colours; others unlock as your total kills go up.</p>
       <div class="picks" id="outfits" role="group" aria-label="Outfit"></div>
@@ -247,6 +278,7 @@
 <script src="career.js"></script>
 <script src="net.js"></script>
 <script src="game.js"></script>
+<script src="extras.js"></script>
 <script src="touch.js"></script>
 <script src="loop.js"></script>
 
