@@ -110,6 +110,9 @@ function drawMini(){
     c.beginPath();c.arc(X(hill.x),X(hill.z),hill.r*MS,0,Math.PI*2);
     c.globalAlpha=.25;c.fillStyle=col;c.fill();c.globalAlpha=1;c.lineWidth=3;c.strokeStyle=col;c.stroke();
   }
+  if(typeof packs!=='undefined')for(const k of packs)if(k.m.visible){
+    const x=X(k.x),z=X(k.z);c.fillStyle='#35c46a';c.fillRect(x-7,z-2.5,14,5);c.fillRect(x-2.5,z-7,5,14);
+  }
   for(const e of enemies){
     if(!e.alive)continue;
     const p=e.g.position, foe=hostile(player,e);

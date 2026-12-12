@@ -323,3 +323,18 @@ body.touch #btable td{padding:3px 8px}
 body.inmenu #mini{display:none}
 body.touch #mini{width:84px;height:84px;left:calc(8px + env(safe-area-inset-left,0px));top:calc(104px + env(safe-area-inset-top,0px))}
 @media (orientation:portrait){body.touch #mini{top:calc(150px + env(safe-area-inset-top,0px))}}
+
+/* hit direction, damage numbers, settings rows */
+#dmgdir{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;pointer-events:none}
+#dmgdir i{position:absolute;left:-70px;top:-170px;width:140px;height:34px;border-top:7px solid var(--danger);border-radius:50%;filter:drop-shadow(0 0 8px rgba(255,70,50,.8))}
+.dn{position:absolute;transform:translate(-50%,-50%);font:700 20px var(--display);color:#fff3c4;text-shadow:0 2px 6px rgba(0,0,0,.8);pointer-events:none;animation:dn .7s ease-out forwards}
+.dn.head{color:var(--accent);font-size:26px}
+@keyframes dn{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-54px}}
+#scr-pause .setrow{margin:0}
+#scr-pause .setrow .lbl{width:92px}
+#scr-pause .oboard{margin-top:12px}
+#sens{flex:1;min-width:120px;accent-color:var(--accent)}
+#sensv{flex:none;min-width:3em;text-align:right}
+#t-view{width:48px;left:calc(96px + var(--sl));top:calc(60px + var(--st))}
+@media (prefers-reduced-motion:reduce){.dn{animation:none}}
+body.touch #dmgdir i{left:-50px;top:-110px;width:100px}
