@@ -20,12 +20,12 @@ function note(text){   // a line in the kill feed for things you have earned
 
 /* ---------- unlocks ---------- */
 const TIERS=[{n:25,name:'Bronze',col:0xb0703a},{n:75,name:'Silver',col:0xcdd3d8},{n:150,name:'Gold',col:0xe9b82e}];
-const OUTFITS=[{n:0,name:'Blue',col:0x2f62d0},{n:50,name:'Red',col:0xc0392b},{n:150,name:'Green',col:0x2f8a4a},{n:300,name:'Purple',col:0x7a3fa8},{n:600,name:'Gold',col:0xd9a520},{n:1000,name:'Black',col:0x22252a}];
+const OUTFITS=[{n:0,name:'Original',col:null},{n:20,name:'Blue',col:0x2f62d0},{n:50,name:'Red',col:0xc0392b},{n:150,name:'Green',col:0x2f8a4a},{n:300,name:'Purple',col:0x7a3fa8},{n:600,name:'Gold',col:0xd9a520},{n:1000,name:'Black',col:0x22252a}];
 function tierOf(n){let t=null;for(const x of TIERS)if(n>=x.n)t=x;return t;}
 function skinFor(g){return tierOf(career.guns[g.name]||0);}
 function applyOutfit(){
   if(!(OUTFITS[career.outfit]&&career.kills>=OUTFITS[career.outfit].n))career.outfit=0;
-  avatar.mats[0].color.setHex(OUTFITS[career.outfit].col);
+  const c=OUTFITS[career.outfit].col;avatar.mats[0].color.setHex(c===null?CHARS[avatar.ch].body:c);
 }
 
 /* ---------- daily challenge: the same for everyone on the same day ---------- */
