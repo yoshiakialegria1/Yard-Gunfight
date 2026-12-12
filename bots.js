@@ -101,19 +101,19 @@ function planFlank(e,tp){
   e.flankCd=3;
 }
 function spawnEnemy(e){
-  const s=mode==='elim'?sideSpot(e.team):freeSpot(20);e.g.position.set(s.x,0,s.z);e.g.rotation.x=0;e.maxHp=e.T.hp*(hostile(player,e)?DIFF.hp:1);e.spdMul=1;e.lastShot=-9;
-  if(mode==='surv'){wave.spawned++;const k=wave.n-1;e.maxHp*=1+k*.1;e.spdMul=1+Math.min(.45,k*.04);}
+  const s=mode==='elim'||mode==='ctf'?sideSpot(e.team):freeSpot(20);e.g.position.set(s.x,0,s.z);e.g.rotation.x=0;unBoss(e);e.carry=null;e.nadeCd=time+4+Math.random()*10;e.maxHp=e.T.hp*(hostile(player,e)?DIFF.hp:1);e.spdMul=1;e.lastShot=-9;
+  if(mode==='surv'){wave.spawned++;const k=wave.n-1;e.maxHp*=1+k*.1;e.spdMul=1+Math.min(.45,k*.04);if(wave.n%5===0&&!wave.boss){wave.boss=true;makeBoss(e);}}
   e.hp=e.maxHp;e.alive=true;e.dying=0;e.seen=0;e.fire=1+Math.random();e.flee=false;e.fleeT=0;e.fleeCd=0;e.dodgeCd=0;e.burstLeft=botBurst(e);e.stuck=0;e.tgt=null;e.pickT=0;
   e.mag=botMag(e);e.rel=0;e.hideT=0;e.waitT=0;e.flankT=0;e.flankCd=Math.random()*3;
   for(const m of e.mats)m.emissive.setHex(0);
   scene.add(e.g);
 }
 function placeEnemies(){
-  const n=net.on?0:MAPS[mapIndex].count, allies=isTeam()?Math.floor((n-1)/2):0;
+  const n=net.on||mode==='range'?0:MAPS[mapIndex].count, allies=isTeam()?Math.floor((n-1)/2):0;
   let given=0;teamScore[0]=teamScore[1]=0;resetMode();
   enemies.forEach((e,i)=>{
     if(e.remote)return;
-    scene.remove(e.g);e.alive=false;e.dying=0;e.active=i<n;e.kills=0;e.deaths=0;e.name=NAMES[i];e.obj=i%3!==0;e.respawn=0;
+    scene.remove(e.g);e.alive=false;e.dying=0;e.active=i<n;e.kills=0;e.deaths=0;e.name=NAMES[i];e.obj=i%3!==0;e.respawn=0;e.buddy=null;e.lead=0;unBoss(e);
     if(e.c0===undefined){
       e.c0=e.mats[0].color.getHex();e.c2=e.mats[2].color.getHex();
       e.tag=new THREE.Mesh(new THREE.ConeGeometry(.16,.3,4),new THREE.MeshBasicMaterial({color:0x4aa3ff}));
@@ -130,6 +130,10 @@ function placeEnemies(){
     e.tag.visible=isTeam()&&e.team===0;
     if(e.active&&mode!=='surv')spawnEnemy(e);
   });
+  if(isTeam())for(const tm of [0,1]){   // pair up the bots on each team
+    const L=enemies.filter(e=>e.active&&!e.remote&&e.team===tm);
+    for(let i=0;i+1<L.length;i+=2){L[i].buddy=L[i+1];L[i+1].buddy=L[i];L[i+1].lead=1;}
+  }
 }
 for(let i=0;i<10;i++)enemies.push(makeEnemy(i));
 
@@ -142,7 +146,9 @@ const MODES=[
   {id:'team',name:'Team Fight',  desc:'Blue against red, with bots on your side. First team to 25.',team:true,goal:25},
   {id:'koth',name:'King of the Hill',desc:'Blue against red. Hold the marked zone to score. First team to 100.',team:true,goal:100},
   {id:'elim',name:'Elimination', desc:'Blue against red with one life each round. First team to win 4 rounds.',team:true,goal:4},
-  {id:'surv',name:'Survival',    desc:'One life against waves of bots that keep getting tougher.'}
+  {id:'ctf', name:'Capture the Flag',desc:'Blue against red. Take their flag and carry it back to your base. First team to 3.',team:true,goal:3},
+  {id:'surv',name:'Survival',    desc:'One life against waves of bots that keep getting tougher. A boss turns up every fifth wave.'},
+  {id:'range',name:'Target Range',desc:'No bots. Hit as many moving targets as you can in 60 seconds. A bullseye is worth 3.'}
 ];
 function modeDef(){return MODES.find(m=>m.id===mode);}
 function isTeam(){return !!modeDef().team;}
@@ -186,8 +192,9 @@ function resetMode(){
   hill.mesh.visible=mode==='koth';hill.x=hill.z=99;
   if(mode==='koth')moveHill();
   round.n=1;round.over=0;
-  if(typeof placePacks==='function')placePacks();
-  wave.n=1;wave.spawned=0;wave.killed=0;wave.startAt=time+1.5;
+  if(typeof placePacks==='function'){placePacks();placeProps();clearSmokes();resetStats();}
+  wave.n=1;wave.spawned=0;wave.killed=0;wave.startAt=time+1.5;wave.boss=false;
+  if(typeof extrasReset==='function')extrasReset();
 }
 function canRespawn(e){
   if(mode==='elim')return false;
@@ -233,12 +240,13 @@ function updateMode(dt){
     }
   }else if(mode==='surv'){
     if(wave.killed>=waveQuota()){
-      wave.n++;wave.spawned=0;wave.killed=0;wave.startAt=time+4;
+      wave.n++;wave.spawned=0;wave.killed=0;wave.startAt=time+4;wave.boss=false;
       player.hp=Math.min(100,player.hp+40);
       feed('Wave '+wave.n+' incoming. <span>+40 health</span>');blip(523,.1,.08);setTimeout(()=>blip(784,.18,.08),120);
       hud();
     }
   }
+  extrasMode(dt);
 }
 function teamOf(t){return t===player?0:t.team;}
 function hostile(a,b){return teamOf(a)!==teamOf(b);}
@@ -247,6 +255,7 @@ function isAliveT(t){return t===player?(state==='play'||(mode==='gun'&&state==='
 function aimPoint(t,out){return t===player?out.copy(eye()):out.set(t.g.position.x,1.6*t.s,t.g.position.z);}
 function canSee(e,t){
   if(t===player&&state!=='play')return false;
+  if(smokes.length&&smokeBlocks(e.g.position,posOf(t)))return false;
   tmpA.set(e.g.position.x,1.8*e.s,e.g.position.z);
   aimPoint(t,tmpB).sub(tmpA);const d=tmpB.length();tmpB.normalize();
   ray.set(tmpA,tmpB);ray.far=d;

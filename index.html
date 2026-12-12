@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Yard Gunfight</title>
-<meta name="claude:search" content="A first-person shooter played in the browser with mouse and keyboard, or on a phone or tablet with on-screen touch controls. You pick one of six modes (manhunt, free-for-all, team fight, king of the hill, elimination or survival waves), a bot difficulty, one of ten maps and one of twenty-two weapons that you keep for the whole match, or open a multiplayer room that friends join with a code. Each bot has its own attack pattern: rushers, flankers, skirmishers, snipers, gunners and ambushers. You can switch between first-person and third-person view, sprint, slide, crouch, dash, double jump, lean and climb onto crates, with momentum movement, reload animations, recoil, damage numbers and health packs. Includes a knife as a second weapon, a minimap radar, a scoreboard on Tab, synthesised sound effects and music.">
+<meta name="claude:search" content="A first-person shooter played in the browser with mouse and keyboard, or on a phone or tablet with on-screen touch controls. You pick one of six modes (manhunt, free-for-all, team fight, king of the hill, elimination or survival waves), a bot difficulty, one of ten maps and one of twenty-two weapons that you keep for the whole match, or open a multiplayer room that friends join with a code. Each bot has its own attack pattern: rushers, flankers, skirmishers, snipers, gunners and ambushers. You can switch between first-person and third-person view, sprint, slide, crouch, dash, double jump, lean and climb onto crates, with momentum movement, reload animations, recoil, damage numbers, grenades, a kill feed and health packs. Includes a knife as a second weapon, a minimap radar, a scoreboard on Tab, synthesised sound effects and music.">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 
@@ -15,16 +15,20 @@
 <canvas id="c"></canvas>
 <div id="hud">
   <div id="hurt"></div>
+  <div id="flashfx"></div>
+  <div id="warn" hidden>Grenade</div>
+  <div id="killcam" hidden></div>
   <div id="cross"><i></i><i></i><i></i><i></i></div>
   <div id="hit"></div>
   <div id="rld"><div id="rldfill"></div></div>
   <div id="dmgdir"><i></i></div>
   <div id="feed"></div>
+  <div id="kfeed"></div>
   <canvas id="mini" width="320" height="320" aria-hidden="true"></canvas>
   <div id="board" hidden><div class="box"><div class="lbl" id="btitle"></div><table id="btable"></table></div></div>
   <div class="box" id="ladder"><div class="lbl" id="ladlbl"></div><div id="pips"></div></div>
-  <div class="box" id="health"><div class="lbl">Health</div><div id="hpnum">100</div><div id="hpbar"><div id="hpfill"></div></div><div id="dashrow"><span class="lbl">Dash</span><div id="dashbar"><div id="dashfill"></div></div></div></div>
-  <div class="box" id="gun"><div class="lbl">Weapon</div><div id="gname">Pistol</div><div id="ammo">12 <small>/ 12</small></div><div id="slots"><span id="slot1" class="on">1 Gun</span><span id="slot2">2 Knife</span></div></div>
+  <div class="box" id="health"><div class="lbl">Health</div><div id="hpnum">100</div><div id="hpbar"><div id="hpfill"></div></div><div id="arbar"><div id="arfill"></div></div><div id="dashrow"><span class="lbl">Dash</span><div id="dashbar"><div id="dashfill"></div></div></div></div>
+  <div class="box" id="gun"><div class="lbl">Weapon</div><div id="gname">Pistol</div><div id="ammo">12 <small>/ 12</small></div><div id="slots"><span id="slot1" class="on">1 Gun</span><span id="slotS">2 Side</span><span id="slot2">3 Knife</span><span id="slot3">G 2</span></div></div>
 </div>
 <div id="touch">
   <div id="stick"><i></i></div>
@@ -33,6 +37,9 @@
   <button type="button" class="tb sm" id="t-view" data-act="view">View</button>
   <button type="button" class="tb sm" id="t-swap" data-act="swap">Knife</button>
   <button type="button" class="tb" id="t-dash" data-act="dash">Dash</button>
+  <button type="button" class="tb" id="t-nade" data-act="nade">Nade 2</button>
+  <button type="button" class="tb sm" id="t-smoke" data-act="smoke">Smoke</button>
+  <button type="button" class="tb sm" id="t-flash" data-act="flash">Flash</button>
   <button type="button" class="tb" id="t-reload" data-act="reload">Reload</button>
   <button type="button" class="tb" id="t-aim" data-act="aim">Aim</button>
   <button type="button" class="tb" id="t-crouch" data-act="crouch">Crouch</button>
@@ -46,12 +53,14 @@
     <section class="screen" id="scr-home">
       <p class="kicker">First-person arena shooter · plays in your browser</p>
       <h1>Yard Gunfight</h1>
-      <p class="lead">Choose your weapon, your map and your fight. Every bot has its own way of attacking, so learn who rushes, who flanks and who snipes. Play solo, or open a room and take on your friends.</p>
+      <p class="lead">Choose your weapon, your map and your fight. Every bot has its own way of attacking, so learn who rushes, who flanks and who snipes. Play solo across eight modes, or open a room and take on your friends.</p>
       <div class="actions">
         <button class="btn primary" id="btn-solo" type="button">Play solo</button>
         <button class="btn" id="btn-mp" type="button">Multiplayer</button>
+        <button class="btn ghost" id="btn-career" type="button">Career</button>
         <button class="btn ghost" id="btn-how" type="button">How to play</button>
       </div>
+      <p id="daily" hidden><b>Daily challenge</b> <span id="dailytext"></span> <em id="dailyprog"></em></p>
       <ul class="facts">
         <li><b id="f-guns">22</b> guns</li>
         <li><b id="f-maps">10</b> maps</li>
@@ -71,8 +80,11 @@
         <dt>C</dt><dd>Crouch. Press while sprinting to slide. You keep your speed through a slide or a jump, so chaining them moves you faster.</dd>
         <dt>Q</dt><dd>Dash in the direction you are moving.</dd>
         <dt>Z / X</dt><dd>Lean left or right to peek round cover.</dd>
-        <dt>1 / 2</dt><dd>Gun or knife. The mouse wheel also swaps. A stab from behind kills outright.</dd>
+        <dt>1 / 2 / 3</dt><dd>Main weapon, sidearm or knife. The mouse wheel also swaps. A stab from behind kills outright.</dd>
+        <dt>G / B / F</dt><dd>Throw a frag grenade, a smoke grenade (bots cannot see through it) or a flash (bots nearby can barely aim for a few seconds).</dd>
+        <dt>Pickups</dt><dd>Green is health, yellow is ammo, blue is armour. Shoot red barrels to blow them up; wooden crates break.</dd>
         <dt>V</dt><dd>Switch between first-person and third-person view.</dd>
+        <dt>Bots</dt><dd>They throw grenades too: a red ring on the ground shows where one will go off. Hurt bots run for health packs, and team-mates work in pairs.</dd>
         <dt>Tab</dt><dd>Hold to see the scoreboard.</dd>
         <dt>Minimap</dt><dd>You are the yellow arrow, team-mates are blue. Enemies show in red when they are close or have just fired.</dd>
         <dt>R</dt><dd>Reload. Esc opens the pause menu.</dd>
@@ -84,8 +96,9 @@
         <dt>Fire / Aim</dt><dd>Hold Fire to shoot. Aim zooms in until you tap it again.</dd>
         <dt>Jump</dt><dd>Tap again in the air for a double jump.</dd>
         <dt>Crouch</dt><dd>Hold to crouch. Tap while sprinting to slide.</dd>
+        <dt>Nade</dt><dd>Throws a grenade where you are looking. Smoke hides you from bots and Flash spoils their aim.</dd>
         <dt>Dash</dt><dd>Dash the way you are moving. The button dims while it recharges.</dd>
-        <dt>Knife</dt><dd>Swaps between your gun and the knife. A stab from behind kills outright.</dd>
+        <dt>Knife</dt><dd>Steps through your main gun, your sidearm and the knife. A stab from behind kills outright.</dd>
         <dt>Top left</dt><dd>Pause, scoreboard and View, which switches between first and third person. The gun reloads itself when it runs dry, or tap Reload.</dd>
       </dl>
       <p id="note-touch">Plays best with the phone held sideways.</p>
@@ -111,6 +124,7 @@
       <h1>Choose a map</h1>
       <p>The view behind this menu shows the map you pick.</p>
       <div id="maps" role="group" aria-label="Choose a map"></div>
+      <div class="pickrow" id="weatherrow"><span class="lbl">Weather</span><div class="picks" id="weathers" role="group" aria-label="Weather"></div></div>
       <div class="actions">
         <button class="btn" id="btn-map-back" type="button">Back</button>
         <button class="btn primary" id="btn-map-go" type="button">Next: choose a weapon</button>
@@ -121,8 +135,11 @@
     <section class="screen" id="scr-gun" hidden>
       <p class="kicker" id="gunstep">Step 3 of 3</p>
       <h1>Choose your weapon</h1>
-      <p>You keep this weapon for the whole match. Heavier guns slow you down, and the knife is always on 2.</p>
+      <p>Pick a main weapon, a sidearm and a perk. You keep them for the whole match. Heavier guns slow you down, and ammo is limited.</p>
       <div id="guns" role="group" aria-label="Choose your weapon"></div>
+      <div class="pickrow"><span class="lbl">Sidearm</span><div id="guns2" class="picks" role="group" aria-label="Choose your sidearm"></div></div>
+      <div class="pickrow"><span class="lbl">Perk</span><div id="perks" class="picks" role="group" aria-label="Choose a perk"></div></div>
+      <p id="perkdesc"></p>
       <div class="actions">
         <button class="btn" id="btn-gun-back" type="button">Back</button>
         <button class="btn primary" id="btn-gun-go" type="button">Start fight</button>
@@ -184,6 +201,21 @@
     </section>
 
     <!-- match over -->
+    <section class="screen" id="scr-career" hidden>
+      <p class="kicker">Saved in this browser</p>
+      <h1>Career</h1>
+      <dl id="cstats"></dl>
+      <h2 class="sub2">Outfit</h2>
+      <p class="hint">The colour you wear in third-person view. New colours unlock as your total kills go up.</p>
+      <div class="picks" id="outfits" role="group" aria-label="Outfit"></div>
+      <h2 class="sub2">Gun skins</h2>
+      <p class="hint">Each gun earns its own finish: bronze at 25 kills, silver at 75, gold at 150.</p>
+      <ul id="cguns"></ul>
+      <div class="actions">
+        <button class="btn primary" id="btn-career-back" type="button">Back</button>
+      </div>
+    </section>
+
     <section class="screen" id="scr-end" hidden>
       <h1 id="etitle"></h1>
       <p id="etext"></p>
@@ -207,6 +239,9 @@
 <script src="hud.js"></script>
 <script src="combat.js"></script>
 <script src="view.js"></script>
+<script src="gear.js"></script>
+<script src="modes2.js"></script>
+<script src="career.js"></script>
 <script src="net.js"></script>
 <script src="game.js"></script>
 <script src="touch.js"></script>

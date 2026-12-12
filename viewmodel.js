@@ -13,7 +13,8 @@ function clearVm(){
 function vmTools(g){
   const M=(color,rough,metal,emis)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal,emissive:emis||0});
   const gold=g&&g.gold, t={M,P:vm};
-  t.body=M(g?g.col:0x30343a,gold?.25:.55,gold?.9:.45);
+  const skin=g&&!gold&&typeof skinFor==='function'?skinFor(g):null;
+  t.body=M(skin?skin.col:g?g.col:0x30343a,gold||skin?.25:.55,gold||skin?.9:.45);
   t.dark=M(gold?0xa87b12:0x17191c,.6,.3);t.steel=M(gold?0xf0c84a:0x8d939b,.35,.8);
   t.wood=M(gold?0xf4f1e8:0x6b4226,.7,.05);t.glove=M(0x191b1d,.7,0);t.sleeve=M(0x4a5a3c,.9,0);
   t.box=(w,h,d,m,x,y,z,rx)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);if(rx)o.rotation.x=rx;t.P.add(o);return o;};
@@ -198,7 +199,7 @@ function reloadPose(g){
   vmMag.visible=vmRound.visible=false;
   $('rld').style.opacity=player.reloading>0&&!player.knife&&state==='play'?1:0;
   if(player.reloading<=0||player.knife){magOut=false;return RP;}
-  const p=1-player.reloading/g.reload;
+  const p=1-player.reloading/(player.reloadMax||g.reload);
   const ss=(a,b)=>{const t=Math.max(0,Math.min(1,(p-a)/(b-a)));return t*t*(3-2*t);};
   $('rldfill').style.width=(p*100).toFixed(0)+'%';
   const hold=ss(0,.14)*(1-ss(.86,1));

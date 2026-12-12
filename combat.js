@@ -8,14 +8,17 @@ function equip(i){
 function killBot(e,by,head){
   const near=Math.hypot(e.g.position.x-player.pos.x,e.g.position.z-player.pos.z)<28;
   if(by===player||near)sfx.down(e.type);
+  killFeed(by===player?'You':by&&by.name||'',e.name,by===player);
   e.alive=false;e.deaths++;e.dying=.5;e.respawn=time+2.2;if(mode==='surv')wave.killed++;
+  if(e.boss&&by===player)bossDown();
   for(const m of e.mats)m.emissive.setHex(0);
   tmpA.set(e.g.position.x,1.3*e.s,e.g.position.z);puff(tmpA,0xf2b42c,.5,.2);
   credit(by,head);
 }
 function hurtEnemy(e,amount,head){   // the player hits a bot
   if(!e.alive)return;
-  dmgNum(e,amount,head);
+  dmgNum(e,amount,head);showBar(e);
+  if(stats.pending){stats.pending=false;stats.hits++;if(head)stats.heads++;}
   if(e.remote){   // another player: they take the damage on their own screen
     e.flashT=.08;hitMark(head);blip(head?1500:900,.05,.05);if(head)sfx.ding();
     netSend({t:'hit',to:e.netId,dmg:Math.round(amount)});return;
@@ -33,7 +36,7 @@ function botHit(t,amount,by){        // a bot hits another bot
 function credit(by,head){
   if(state==='won')return;
   if(by===player){
-    player.kills++;
+    player.kills++;careerEvent({kill:1,head:head});
     if(mode==='team')teamScore[0]++;
     blip(660,.09,.08);setTimeout(()=>blip(990,.12,.08),90);
     feed(killWord(head)+'<span>'+player.kills+(player.kills===1?' kill':' kills')+'</span>');
@@ -46,21 +49,28 @@ function credit(by,head){
   if(mode==='team'&&(teamScore[0]>=TEAM_GOAL||teamScore[1]>=TEAM_GOAL)){finish(by);return;}
   hud();
 }
-function explode(p,g){
+function explode(p,g,by){   // by: who set it off (you, unless a bot is given)
+  by=by||player;
   puff(p,0xffb347,2.6,.35);puff(p,0xfff1c2,1.3,.2);sfx.boom();
-  if(net.on)netSend({t:'boom',p:[p.x,p.y,p.z]});
-  for(const e of enemies){if(!e.alive||!hostile(player,e))continue;
+  if(net.on&&by===player)netSend({t:'boom',p:[p.x,p.y,p.z]});
+  for(const e of enemies){
+    if(!e.alive||e===by)continue;
+    if(by===player?!hostile(player,e):(e.remote||!hostile(by,e)))continue;
     const d=Math.hypot(e.g.position.x-p.x,e.g.position.z-p.z,1.2-p.y);
-    if(d<6)hurtEnemy(e,g.dmg*(1-d/6.5),false);
+    if(d<6){if(by===player)hurtEnemy(e,g.dmg*(1-d/6.5),false);else botHit(e,g.dmg*.6*(1-d/6.5),by);}
     if(state==='won')return;
   }
-  const pd=p.distanceTo(eye());if(pd<4.5)hurtPlayer(55*(1-pd/4.5));
+  const pd=p.distanceTo(eye());
+  if(by===player){if(pd<4.5)hurtPlayer(55*(1-pd/4.5));}
+  else if(hostile(by,player)&&pd<5.5)hurtPlayer(70*(1-pd/5.5)*DIFF.dmg,by);
+  if(state!=='won')propsBlast(p,by);
+  if(state!=='won'&&mode==='range'&&by===player)rangeBlast(p);
 }
 function fire(follow){
   const g=GUNS[player.level];
   if(player.reloading>0||(!follow&&player.cool>0))return;
-  if(player.ammo<=0){player.burstLeft=0;reload();return;}
-  player.ammo--;player.cool=g.rate;player.noiseT=time;vmKick=Math.min(1,vmKick+g.kick*8);
+  if(player.ammo<=0){player.burstLeft=0;dryFire();return;}
+  player.ammo--;player.cool=g.rate;if(perk!=='quiet')player.noiseT=time;player.safeT=0;stats.shots++;stats.pending=true;vmKick=Math.min(1,vmKick+g.kick*8);
   if(g.burst&&!follow){player.burstLeft=g.burst-1;player.burstT=.07;}
   // recoil climbs while you fire and settles back when you stop
   if(!reduced){player.recoil=Math.min(.3,player.recoil+g.kick*.45);player.recoilYaw+=(Math.random()-.5)*g.kick*.35;}
@@ -112,7 +122,9 @@ function fire(follow){
         if(u&&u.e){
           puff(end,0xc8402e,.07,.14);
           hurtEnemy(u.e,g.dmg*(u.head?2:u.leg?.75:1)*falloff(g,h.distance),u.head);if(state==='won')return;
-        }else if(!g.flame){puff(end,0xd9d2c0,.09,.12);decal(h);}
+        }else if(u&&u.tgt){rangeHit(u.tgt,end);if(state==='won')return;}
+        else if(u&&u.prop){puff(end,u.prop.barrel?0xffb347:0xa9824f,.1,.14);hitProp(u.prop,g.dmg*falloff(g,h.distance),player);if(state==='won')return;}
+        else if(!g.flame){puff(end,0xd9d2c0,.09,.12);decal(h);}
       }
     }
   }
@@ -152,14 +164,15 @@ function knifeAttack(){
 }
 function reload(){
   const g=GUNS[player.level];
-  if(player.knife||player.reloading>0||player.ammo>=g.mag)return;
-  player.reloading=g.reload;sfx.reload(g.reload);hud();
+  if(player.knife||player.reloading>0||player.ammo>=g.mag||slots[curSlot].res<=0)return;
+  player.reloadMax=player.reloading=g.reload*(perk==='hands'?.7:1);sfx.reload(player.reloading);hud();
 }
 function hurtPlayer(d,by){
-  if(state!=='play')return;
-  player.hp-=d;player.lastHurt=time;hitFrom(by);if(player.hp>0)sfx.hurt();else sfx.die();$('hurt').style.opacity=Math.min(1,.35+d/40);
+  if(state!=='play'||time<player.safeT)return;   // a moment of safety after you respawn, until you shoot
+  d=soak(d);player.hp-=d;player.lastHurt=time;hitFrom(by);if(player.hp>0)sfx.hurt();else sfx.die();$('hurt').style.opacity=Math.min(1,.35+d/40);
   if(player.hp<=0){
-    player.hp=0;player.deaths++;state='dead';respawnAt=mode==='elim'?Infinity:time+2.5;trigger=false;
+    killFeed(by&&by.name||'','You',false,true);
+    player.hp=0;player.deaths++;state='dead';killer=by&&by.g?by:null;careerEvent({death:1});respawnAt=mode==='elim'?Infinity:time+2.5;trigger=false;
     feed((by&&by.name?by.name+' got you. ':'You went down. ')+'<span>'+(mode==='elim'?'Out until the next round':'Back in 2 seconds')+'</span>');
     if(net.on)netSend({t:'died',by:by&&by.netId||null});
     else if(by)credit(by,false);
@@ -168,9 +181,10 @@ function hurtPlayer(d,by){
   hud();
 }
 function respawn(spot){
+  if(!spot&&mode==='ctf')spot=sideSpot(0);killer=null;
   const s=freeSpot(0);let best=s,bd=0;
   if(spot){best=spot;bd=1e9;}
   for(let i=0;i<12;i++){const c=freeSpot(0);let m=1e9;for(const e of enemies)if(e.alive)m=Math.min(m,Math.hypot(e.g.position.x-c.x,e.g.position.z-c.z));if(m>bd){bd=m;best=c;}}
   player.pos.set(best.x,0,best.z);player.hp=100;player.vy=0;player.vx=player.vz=0;player.onGround=true;player.recoil=player.bloom=0;player.slideT=0;player.dashT=0;player.dashCd=0;
-  const g=GUNS[player.level];player.ammo=g.mag;player.reloading=0;state='play';streak=0;multi=0;hud();
+  const g=GUNS[player.level];player.ammo=g.mag;player.reloading=0;state='play';streak=0;multi=0;player.safeT=time+1.5;freshLife();hud();
 }
