@@ -8,8 +8,9 @@ try{
 }catch(e){}
 
 /* ---------- your own character, seen from behind ---------- */
-const avatar=makeEnemy(0);
-avatar.mats[0].color.setHex(0x2f62d0);avatar.mats[2].color.setHex(0xf2b42c);
+let charPick=0;   // the character you play as
+try{const c=parseInt(localStorage.getItem('gf-char'),10);if(c>=0&&c<CHARS.length)charPick=c;}catch(e){}
+const avatar=makeEnemy(0,charPick);
 avatar.g.visible=false;scene.add(avatar.g);
 let avDie=0, avCr=1, avLeg=0;
 function updateAvatar(dt){

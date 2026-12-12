@@ -103,6 +103,36 @@ GUNS.forEach((g,i)=>{
   for(const [k,v] of gunStats(g)){const l=document.createElement('span');l.textContent=k;const r=document.createElement('i');r.style.setProperty('--v',Math.round(Math.max(.06,v)*100)+'%');b.children[2].append(l,r);}
   b.addEventListener('click',()=>selectGun(i));gunsEl.appendChild(b);
 });
+/* character picker: a small portrait of each one, taken the same way as the map photos */
+function charPhotos(){
+  const cv=document.createElement('canvas');cv.width=150;cv.height=180;const g=cv.getContext('2d');
+  const sc=new THREE.Scene();sc.background=new THREE.Color(0x1a2329);
+  sc.add(new THREE.HemisphereLight(0xffffff,0x555a60,1.05));const dl=new THREE.DirectionalLight(0xfff0d8,.9);dl.position.set(3,5,6);sc.add(dl);
+  const cam=new THREE.PerspectiveCamera(30,150/180,.1,50);cam.position.set(1.6,1.75,5.1);cam.lookAt(0,1.22,0);
+  CHARS.forEach((K,i)=>{
+    try{
+      const e=makeEnemy(0,i);e.g.rotation.y=.35;sc.add(e.g);
+      const W=canvas.width,H=canvas.height,sh=H,sw=Math.min(W,sh*150/180);
+      cam.aspect=W/Math.max(1,H);cam.updateProjectionMatrix();renderer.render(sc,cam);
+      g.drawImage(canvas,(W-sw)/2,0,sw,sw*180/150,0,0,150,180);
+      K.photo=cv.toDataURL('image/jpeg',.85);
+      sc.remove(e.g);e.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});
+    }catch(err){K.photo='';}
+  });
+}
+charPhotos();
+const charsEl=$('chars');
+function selectChar(i){
+  charPick=i;try{localStorage.setItem('gf-char',i);}catch(e){}
+  if(avatar.ch!==i){reskin(avatar,i);applyOutfit();}
+  [...charsEl.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i?'true':'false'));
+}
+CHARS.forEach((K,i)=>{
+  const b=document.createElement('button');b.type='button';b.className='map chr';b.id='chr'+i;
+  b.innerHTML='<img alt=""><strong></strong>';if(K.photo)b.children[0].src=K.photo;b.children[1].textContent=K.name;
+  b.setAttribute('aria-pressed',i===charPick?'true':'false');
+  b.addEventListener('click',()=>{sfx.ui();selectChar(i);});charsEl.appendChild(b);
+});
 /* sidearm and perk pickers on the same screen */
 const pickRow=(el,items,cur,label,on)=>items.forEach(it=>{
   const b=document.createElement('button');b.type='button';b.className='dif';b.textContent=label(it);b.title=it.desc||'';
@@ -136,7 +166,7 @@ function openMap(){
   const solo=playFlow==='solo';
   $('mapstep').textContent=solo?'Step 2 of 2':'Room settings';
   $('mapstep').textContent=solo?'Step 2 of 3':'Room settings';$('modestep').textContent=solo?'Step 1 of 3':'Room settings';
-  $('btn-map-go').textContent=solo?'Next: choose a weapon':'Done';
+  $('btn-map-go').textContent=solo?'Next: fighter and weapon':'Done';
   [...mapsEl.children].forEach(b=>{b.lastChild.hidden=!solo;});
   show('map');
 }

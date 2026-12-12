@@ -404,3 +404,12 @@ body.touch #kfeed{display:none}
 #cguns b{font:700 14px var(--display);letter-spacing:.05em;text-transform:uppercase}
 #cguns span{color:var(--dim);font-size:13px}
 body.touch #killcam{bottom:34%;font-size:13px}
+
+/* character picker */
+#chars{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:0 0 6px}
+.map.chr{padding:6px;gap:5px;align-items:center;text-align:center}
+.map.chr img{width:100%;aspect-ratio:5/6;object-fit:cover;background:#1a2329;border-radius:1px;display:block}
+.map.chr strong{font-size:12px;letter-spacing:.05em}
+@media (max-width:900px){#chars{grid-template-columns:repeat(4,1fr)}}
+@media (max-width:520px){#chars{grid-template-columns:repeat(3,1fr)}}
+body.touch #chars{grid-template-columns:repeat(6,1fr)}

@@ -4,7 +4,6 @@
    The host relays messages and keeps the score; each player simulates only themself. */
 
 const NET_PREFIX='yardgunfight-', NET_MAX=8, NET_LIB='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
-const NET_SKINS=[0,1,3,6,7];   // the normal-sized outlaw models
 const net={on:false,host:false,id:null,code:'',name:'',peer:null,conns:{},hostConn:null,players:{},ents:{},
            phase:'lobby',round:0,myRound:0,lastRx:0,timer:0,slots:0,onReady:null,onFail:null,onLost:null};
 
@@ -82,7 +81,7 @@ function netDrop(id){
 
 /* ---------- the 15-times-a-second exchange of positions ---------- */
 const r2=v=>Math.round(v*100)/100;
-function netMe(){return {x:r2(player.pos.x),y:r2(player.pos.y),z:r2(player.pos.z),yw:r2(player.yaw),a:state==='play'?1:0,kn:player.knife?1:0};}
+function netMe(){return {x:r2(player.pos.x),y:r2(player.pos.y),z:r2(player.pos.z),yw:r2(player.yaw),a:state==='play'?1:0,kn:player.knife?1:0,ch:charPick};}
 function netTick(){
   if(!net.on)return;const now=Date.now();
   if(net.host){
@@ -110,7 +109,7 @@ function netHostRx(from,m){
   }
   if(!p)return;
   p.t=Date.now();
-  if(m.t==='s'){p.x=+m.x||0;p.y=+m.y||0;p.z=+m.z||0;p.yw=+m.yw||0;p.a=m.a?1:0;p.kn=m.kn?1:0;return;}
+  if(m.t==='s'){p.x=+m.x||0;p.y=+m.y||0;p.z=+m.z||0;p.yw=+m.yw||0;p.a=m.a?1:0;p.kn=m.kn?1:0;p.ch=m.ch|0;return;}
   netRoute(from,m);
 }
 function netRoute(from,m){
@@ -170,6 +169,7 @@ function netWorld(m){
   for(const id in m.p){
     if(id===net.id)continue;
     const p=m.p[id], e=net.ents[id]||netEnt(id);
+    {const ch=p.ch|0;if(ch>=0&&ch<CHARS.length&&ch!==e.ch){const lbl=e.tagCv;reskin(e,ch);if(tm)netTint(e,tm);if(lbl){if(e.tagTex)e.tagTex.dispose();e.rawName=null;}}}   // they picked a different character
     if(e.rawName!==p.n){e.rawName=p.n;e.name=cleanName(p.n)||'Player';netLabel(e);}
     e.kills=p.k|0;e.deaths=p.d|0;
     {const et=tm?((p.tm|0)===myT?0:1):e.slotTeam;if(e.team!==et){e.team=et;netTint(e,tm);}}
@@ -218,7 +218,7 @@ function netEnd(m){
 
 /* ---------- other players' bodies ---------- */
 function netEnt(id){
-  const slot=net.slots++, e=makeEnemy(NET_SKINS[slot%NET_SKINS.length]);
+  const slot=net.slots++, e=makeEnemy(0,slot%CHARS.length);
   Object.assign(e,{remote:true,netId:id,active:true,alive:false,team:100+slot,slotTeam:100+slot,kills:0,deaths:0,name:'Player',tx:0,ty:0,tz:0,tyaw:0});
   enemies.push(e);net.ents[id]=e;return e;
 }

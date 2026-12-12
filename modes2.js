@@ -89,7 +89,7 @@ function botPacks(){
 
 /* ---------- Survival: every fifth wave brings a boss ---------- */
 function makeBoss(e){
-  e.boss=true;e.name0=e.name;e.name='Boss '+e.name;e.s=e.T.s*1.5;e.g.scale.setScalar(e.s);
+  e.boss=true;e.name0=e.name;e.name='Boss '+e.name;
   e.maxHp*=6;e.spdMul*=.85;
   if(!e.crown){
     e.crown=new THREE.Mesh(new THREE.CylinderGeometry(.34,.28,.2,6,1,true),new THREE.MeshStandardMaterial({color:0xf2b42c,emissive:0xf2b42c,emissiveIntensity:.6,side:THREE.DoubleSide}));
@@ -100,7 +100,7 @@ function makeBoss(e){
 }
 function unBoss(e){
   if(!e.boss)return;
-  e.boss=false;e.name=e.name0;e.s=e.T.s;e.g.scale.setScalar(e.s);if(e.crown)e.crown.visible=false;
+  e.boss=false;e.name=e.name0;if(e.crown)e.crown.visible=false;
 }
 function bossDown(){
   player.armor=50;for(const s of slots)s.res=resFor(GUNS[s.gun]);

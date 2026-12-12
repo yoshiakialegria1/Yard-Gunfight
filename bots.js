@@ -5,8 +5,8 @@
 const enemies=[];
 const TYPES={
   grunt: {hp:100,speed:3.6,s:1,   dmg:[4,3],rate:[.9,.9], burst:3,acc:1,   near:7,far:16,push:0, flees:true},
-  runner:{hp:60, speed:6.0,s:.86, dmg:[3,2],rate:[.6,.6], burst:4,acc:.8,  near:3,far:9, push:.5,flees:true},
-  heavy: {hp:240,speed:2.4,s:1.28,dmg:[5,3],rate:[1.2,.8],burst:6,acc:1.05,near:6,far:20,push:0, flees:false}
+  runner:{hp:60, speed:6.0,s:1,   dmg:[3,2],rate:[.6,.6], burst:4,acc:.8,  near:3,far:9, push:.5,flees:true},
+  heavy: {hp:240,speed:2.4,s:1,   dmg:[5,3],rate:[1.2,.8],burst:6,acc:1.05,near:6,far:20,push:0, flees:false}
 };
 const ORDER=['grunt','grunt','runner','grunt','heavy','runner','grunt','grunt','runner','heavy'];
 /* Every bot fights its own way.
@@ -21,17 +21,32 @@ const PATTERNS={
 };
 const PAT_ORDER=['skirmisher','flanker','rusher','sniper','gunner','flanker','ambusher','skirmisher','rusher','gunner'];
 const uniforms=[0x4f6b3a,0x35607d,0x6a5a8a,0x3f6f66];
-function makeEnemy(i){
-  // chunky cartoon outlaw: big head and fists, barrel chest, short legs, bandana, boots
+/* Twelve characters. Every one is the same size; they differ in clothes, colours and headgear.
+   body and trim are the two colours that team modes repaint (blue or red). */
+const CHARS=[
+  {name:'Outlaw',  body:0x4a63a8,trim:0xc4322a,skin:0xe9b48f,shirt:0xe6dcc6,pants:0x4d5f7d,hair:0xe8641c,head:'spikes',pack:true},
+  {name:'Sheriff', body:0x8a6a3a,trim:0xd9a520,skin:0xe2a57c,shirt:0xf1ead8,pants:0x3d4a5c,hair:0x6b3d1e,head:'hat',hat:0x8a5a34,star:true},
+  {name:'Bandit',  body:0x2f3138,trim:0x7a1f1a,skin:0xd9a07a,shirt:0x55514a,pants:0x2b2f38,hair:0x2a2422,head:'hat',hat:0x1f1a17,mask:true,pack:true},
+  {name:'Soldier', body:0x4f6b3a,trim:0x2f3d24,skin:0xc98f68,shirt:0x6f7d4c,pants:0x46583a,hair:0x3a2a1c,head:'helmet',hat:0x3f5230,pack:true},
+  {name:'Ninja',   body:0x23262c,trim:0xb3261e,skin:0xe9b48f,shirt:0x1b1d22,pants:0x1b1d22,hair:0x111214,head:'hood',hat:0x1b1d22},
+  {name:'Robot',   body:0x7d8790,trim:0x25c2d6,skin:0xaab3bb,shirt:0x5c656d,pants:0x4a5158,hair:0x25c2d6,head:'box'},
+  {name:'Punk',    body:0x1d1d22,trim:0xe83e8c,skin:0xf0c3a3,shirt:0xf3efe4,pants:0x30323a,hair:0xe83e8c,head:'mohawk'},
+  {name:'Astronaut',body:0xe9ecef,trim:0xe8641c,skin:0xe9b48f,shirt:0xcfd4d9,pants:0xdfe3e7,hair:0x6b3d1e,head:'bubble',hat:0xf3f5f7,pack:true},
+  {name:'Pirate',  body:0x1f3a5c,trim:0xc4322a,skin:0xcf9a72,shirt:0xf4f1e8,pants:0x3a2c22,hair:0x2a2422,head:'bandana',patch:true},
+  {name:'Knight',  body:0x8d939b,trim:0x3558b8,skin:0xe2a57c,shirt:0x6a7078,pants:0x555b63,hair:0x3558b8,head:'knight',hat:0x9aa0a8},
+  {name:'Zombie',  body:0x6a4a3a,trim:0x4a5a2c,skin:0x8fb87a,shirt:0x9a9478,pants:0x4a4f58,hair:0x3a4a2a,head:'messy'},
+  {name:'Wrestler',body:0xd0392b,trim:0xf2b42c,skin:0xd9a07a,shirt:0xd9a07a,pants:0x2b3f8a,hair:0xd0392b,head:'luchador'}
+];
+function makeEnemy(i,ch){
+  // chunky cartoon fighter: big head and fists, barrel chest, short legs, boots
   const type=ORDER[i%ORDER.length], T=TYPES[type];
+  if(ch===undefined)ch=i%CHARS.length;
+  const K=CHARS[ch]||CHARS[0];
   const g=new THREE.Group();g.rotation.order='YXZ';g.scale.setScalar(T.s);
   const std=(color,rough)=>new THREE.MeshStandardMaterial({color,roughness:rough||.75});
-  const vests=[0x4a63a8,0x3f7a6a,0x7a4f8a,0x8a6a3a], hairs=[0xe8641c,0x6b3d1e,0xd9b24a,0x2a2422];
-  const vest=std(type==='runner'?0xa33a2e:type==='heavy'?0x2f3138:vests[i%vests.length],.55);
-  const hair=std(type==='heavy'?0x2a2422:hairs[i%hairs.length]);
-  const scarf=std(type==='runner'?0x2f7a4a:type==='heavy'?0xd9a520:0xc4322a);
-  const skin=std(0xe9b48f), shirt=std(0xe6dcc6), pants=std(0x4d5f7d), leather=std(0x6b4226), dark=std(0x1c1d20,.5), white=std(0xf4f1e8), steel=std(0x8d939b,.4);
-  const hasHat=type==='heavy'||(type==='grunt'&&i%2===0), hasPack=type!=='runner';
+  const glow=color=>new THREE.MeshStandardMaterial({color,roughness:.4,emissive:color,emissiveIntensity:.7});
+  const vest=std(K.body,.55), scarf=std(K.trim), hair=std(K.hair);
+  const skin=std(K.skin,K.head==='box'?.4:.75), shirt=std(K.shirt), pants=std(K.pants), leather=std(K.head==='box'?0x3a4046:0x6b4226), dark=std(0x1c1d20,.5), white=std(0xf4f1e8), steel=std(0x8d939b,.4);
   const parts=[];
   const add=(parent,geo,mat,x,y,z,head)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);if(head!==null){m.userData={e:null,head:!!head};parts.push(m);}return m;};
   const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d), S=r=>new THREE.SphereGeometry(r,12,9), C=(rt,rb,h)=>new THREE.CylinderGeometry(rt,rb,h,12);
@@ -44,47 +59,109 @@ function makeEnemy(i){
   add(g,C(.4,.36,.24),pants,0,.7,0,false).scale.z=.8;                // hips
   add(g,C(.43,.43,.1),leather,0,.84,0,false).scale.z=.82;            // belt
   add(g,B(.14,.12,.06),steel,0,.84,.36,null);                         // buckle
-  add(g,C(.5,.42,.62),vest,0,1.18,0,false).scale.z=.82;              // barrel chest in a vest
+  add(g,C(.5,.42,.62),vest,0,1.18,0,false).scale.z=.82;              // barrel chest
   add(g,S(.5),vest,0,1.44,0,false).scale.set(1,.34,.8);              // rounded shoulders
-  add(g,B(.1,.5,.06),leather,-.26,1.2,.37,null).rotation.z=.25;      // strap
-  add(g,B(.1,.5,.06),leather,.26,1.2,.37,null).rotation.z=-.25;
-  add(g,C(.27,.27,.14),scarf,0,1.52,0,false);                         // bandana knot round the neck
-  const flap=add(g,new THREE.ConeGeometry(.3,.36,4),scarf,0,1.36,.3,false);flap.rotation.set(Math.PI+.25,Math.PI/4,0);flap.scale.z=.45;
+  if(K.head==='box'){add(g,B(.3,.2,.04),glow(K.trim),0,1.24,.4,null);}                         // robot chest light
+  else if(K.head==='luchador'){add(g,B(.5,.12,.04),scarf,0,.98,.37,null);}                     // champion's belt
+  else{add(g,B(.1,.5,.06),leather,-.26,1.2,.37,null).rotation.z=.25;add(g,B(.1,.5,.06),leather,.26,1.2,.37,null).rotation.z=-.25;}   // straps
+  if(K.star)add(g,B(.13,.13,.04),glow(0xf2b42c),-.2,1.34,.4,null).rotation.z=Math.PI/4;      // sheriff's badge
+  add(g,C(.27,.27,.14),scarf,0,1.52,0,false);                         // collar or bandana knot
+  if(K.head==='spikes'||K.head==='hat'||K.head==='bandana'){const flap=add(g,new THREE.ConeGeometry(.3,.36,4),scarf,0,1.36,.3,false);flap.rotation.set(Math.PI+.25,Math.PI/4,0);flap.scale.z=.45;}
   // big head
-  add(g,S(.31),skin,0,1.8,0,true).scale.set(1.08,1,1);
-  add(g,S(.25),skin,0,1.68,.07,true).scale.set(1.15,.8,1);            // heavy jaw
-  add(g,S(.075),skin,0,1.78,.31,true);                                // nose
-  add(g,B(.24,.07,.04),white,0,1.64,.29,true);                        // grin
-  add(g,B(.06,.06,.04),dark,-.12,1.84,.28,true);add(g,B(.06,.06,.04),dark,.12,1.84,.28,true);
-  add(g,B(.16,.05,.06),hair,-.13,1.91,.27,true).rotation.z=-.3;       // angry brows
-  add(g,B(.16,.05,.06),hair,.13,1.91,.27,true).rotation.z=.3;
-  add(g,S(.09),skin,-.33,1.78,0,true);add(g,S(.09),skin,.33,1.78,0,true); // ears
-  add(g,S(.32),hair,0,1.92,-.05,true).scale.set(1.05,.75,1.05);       // hair
-  add(g,B(.1,.26,.14),hair,-.3,1.72,.08,true);add(g,B(.1,.26,.14),hair,.3,1.72,.08,true); // sideburns
-  if(hasHat){
-    const hat=std(type==='heavy'?0x1f1a17:0x8a5a34);
-    add(g,C(.56,.56,.05),hat,0,2.08,0,true).rotation.x=-.06;
-    add(g,C(.24,.3,.28),hat,0,2.24,0,true);
-    add(g,C(.31,.31,.07),scarf,0,2.14,0,true);
+  const face=K.head!=='box'&&K.head!=='knight'&&K.head!=='hood'&&K.head!=='luchador';
+  if(K.head==='box'){
+    add(g,B(.62,.52,.56),skin,0,1.82,0,true);
+    add(g,B(.46,.12,.04),glow(K.trim),0,1.86,.29,true);                // visor
+    add(g,B(.22,.04,.04),dark,0,1.68,.29,true);
+    add(g,C(.02,.02,.26),steel,.16,2.2,0,true);add(g,S(.06),glow(0xff4a3a),.16,2.34,0,true);   // antenna
+    add(g,C(.08,.08,.1),steel,-.34,1.82,0,true).rotation.z=Math.PI/2;add(g,C(.08,.08,.1),steel,.34,1.82,0,true).rotation.z=Math.PI/2;
   }else{
-    for(const [x,z,r] of [[-.12,.16,-.5],[.06,.2,-.7],[.2,.1,-.4],[0,0,-.1]]){const q=add(g,new THREE.ConeGeometry(.13,.34,6),hair,x,2.14,z,true);q.rotation.set(-r,0,-x);}
+    add(g,S(.31),skin,0,1.8,0,true).scale.set(1.08,1,1);
+    add(g,S(.25),skin,0,1.68,.07,true).scale.set(1.15,.8,1);          // heavy jaw
   }
-  // thick arms, rolled sleeves, huge fists; both aim forward
+  if(face){
+    add(g,S(.075),skin,0,1.78,.31,true);                                // nose
+    if(K.mask)add(g,S(.27),scarf,0,1.66,.08,true).scale.set(1.15,.62,1.02);   // bandit's mask over the mouth
+    else add(g,B(.24,.07,.04),K.head==='messy'?dark:white,0,1.64,.29,true);   // grin
+    add(g,B(.06,.06,.04),dark,-.12,1.84,.28,true);
+    if(K.patch){add(g,B(.13,.11,.04),dark,.12,1.84,.29,true);add(g,B(.5,.03,.03),dark,.02,1.9,.26,true).rotation.z=-.18;}   // eyepatch
+    else add(g,B(.06,.06,.04),K.head==='messy'?glow(0xd9e84a):dark,.12,1.84,.28,true);
+    add(g,B(.16,.05,.06),hair,-.13,1.91,.27,true).rotation.z=-.3;       // angry brows
+    add(g,B(.16,.05,.06),hair,.13,1.91,.27,true).rotation.z=.3;
+    if(K.head!=='bubble'&&K.head!=='helmet'){add(g,S(.09),skin,-.33,1.78,0,true);add(g,S(.09),skin,.33,1.78,0,true);}   // ears
+  }
+  const hatM=K.hat!==undefined?std(K.hat,.6):hair;
+  const cap=()=>add(g,S(.32),hair,0,1.92,-.05,true).scale.set(1.05,.75,1.05);
+  switch(K.head){
+    case 'hat':
+      cap();add(g,B(.1,.26,.14),hair,-.3,1.72,.08,true);add(g,B(.1,.26,.14),hair,.3,1.72,.08,true);
+      add(g,C(.56,.56,.05),hatM,0,2.08,0,true).rotation.x=-.06;add(g,C(.24,.3,.28),hatM,0,2.24,0,true);add(g,C(.31,.31,.07),scarf,0,2.14,0,true);break;
+    case 'spikes':
+      cap();add(g,B(.1,.26,.14),hair,-.3,1.72,.08,true);add(g,B(.1,.26,.14),hair,.3,1.72,.08,true);
+      for(const [x,z,r] of [[-.12,.16,-.5],[.06,.2,-.7],[.2,.1,-.4],[0,0,-.1]]){const q=add(g,new THREE.ConeGeometry(.13,.34,6),hair,x,2.14,z,true);q.rotation.set(-r,0,-x);}break;
+    case 'helmet':
+      add(g,new THREE.SphereGeometry(.37,14,9,0,Math.PI*2,0,Math.PI*.55),hatM,0,1.88,0,true);add(g,C(.39,.39,.04),hatM,0,1.86,0,true);
+      add(g,B(.06,.2,.04),dark,-.3,1.7,.14,true);add(g,B(.06,.2,.04),dark,.3,1.7,.14,true);break;   // chin strap
+    case 'hood':
+      add(g,S(.35),hatM,0,1.8,-.01,true).scale.set(1.06,1.05,1.02);
+      add(g,B(.44,.1,.06),skin,0,1.85,.3,true);                                   // only the eyes show
+      add(g,B(.06,.05,.04),dark,-.11,1.85,.33,true);add(g,B(.06,.05,.04),dark,.11,1.85,.33,true);
+      add(g,C(.36,.36,.07),scarf,0,1.98,0,true);                                  // headband
+      add(g,B(.07,.3,.03),scarf,.1,1.86,-.36,true).rotation.x=.3;break;
+    case 'mohawk':
+      for(let k=0;k<5;k++){const q=add(g,new THREE.ConeGeometry(.09,.36,5),hair,0,2.2-Math.abs(k-1.5)*.03,.2-k*.11,true);q.rotation.x=(k-2)*.22;}
+      add(g,S(.03),steel,.33,1.72,.03,true);break;                                // earring
+    case 'bubble':
+      cap();
+      {const gl=new THREE.MeshStandardMaterial({color:0xbfe6ff,roughness:.1,metalness:.3,transparent:true,opacity:.32});add(g,S(.46),gl,0,1.84,.02,true).castShadow=false;}
+      add(g,C(.36,.4,.12),hatM,0,1.5,0,true);add(g,B(.5,.5,.2),hatM,0,1.22,-.42,false);   // collar ring and air tank
+      break;
+    case 'bandana':
+      add(g,new THREE.SphereGeometry(.335,14,9,0,Math.PI*2,0,Math.PI*.5),scarf,0,1.84,0,true);
+      add(g,S(.08),scarf,.3,1.86,-.18,true);add(g,B(.06,.22,.03),scarf,.32,1.72,-.22,true);   // knot and tail
+      add(g,B(.1,.2,.14),hair,-.3,1.7,.08,true);add(g,B(.1,.2,.14),hair,.3,1.7,.08,true);
+      add(g,B(.22,.09,.04),hair,0,1.56,.27,true);break;                           // beard
+    case 'knight':
+      add(g,C(.36,.36,.5),hatM,0,1.8,0,true);add(g,new THREE.SphereGeometry(.36,14,8,0,Math.PI*2,0,Math.PI*.5),hatM,0,2.04,0,true);
+      add(g,B(.46,.06,.05),dark,0,1.86,.34,true);                                 // eye slit
+      for(const x of [-.1,0,.1])add(g,B(.03,.16,.04),dark,x,1.68,.35,true);       // breathing holes
+      add(g,B(.08,.34,.36),hair,0,2.34,-.04,true);break;                          // plume
+    case 'messy':
+      cap();for(const [x,z,r] of [[-.2,.1,.5],[.18,.14,-.4],[.02,-.12,.2],[-.06,.2,-.6]]){const q=add(g,new THREE.ConeGeometry(.1,.26,5),hair,x,2.1,z,true);q.rotation.set(r,0,r*1.4);}break;
+    case 'luchador':
+      add(g,S(.33),vest,0,1.8,0,true).scale.set(1.09,1.02,1.03);add(g,S(.26),vest,0,1.68,.075,true).scale.set(1.16,.8,1);
+      add(g,B(.13,.1,.04),white,-.12,1.85,.3,true).rotation.z=.25;add(g,B(.13,.1,.04),white,.12,1.85,.3,true).rotation.z=-.25;   // eye patches
+      add(g,B(.05,.05,.04),dark,-.12,1.85,.32,true);add(g,B(.05,.05,.04),dark,.12,1.85,.32,true);
+      add(g,B(.2,.07,.04),scarf,0,1.63,.31,true);add(g,B(.06,.3,.04),scarf,0,2.02,.24,true).rotation.x=-.5;break;
+  }
+  // thick arms and huge fists; both aim forward
+  const bare=K.head==='luchador', gloved=K.head==='bubble'||K.head==='box'||K.head==='knight'||K.head==='hood';
   const arm=(x,rx,ry)=>{const p=new THREE.Group();p.position.set(x,1.42,0);p.rotation.set(rx,ry,0);g.add(p);
-    add(p,S(.19),shirt,0,0,0,false);add(p,C(.16,.15,.26),shirt,0,-.16,0,false);
-    add(p,C(.13,.17,.34),skin,0,-.44,0,false);add(p,S(.19),skin,0,-.7,0,false);return p;};
+    add(p,S(.19),bare?skin:shirt,0,0,0,false);add(p,C(.16,.15,.26),bare?skin:shirt,0,-.16,0,false);
+    add(p,C(.13,.17,.34),gloved?shirt:skin,0,-.44,0,false);add(p,S(.19),gloved?(K.head==='hood'?dark:vest):skin,0,-.7,0,false);return p;};
   arm(.56,-1.2,.38);arm(-.56,-1.3,-.7);
-  if(hasPack){add(g,S(.34),leather,0,1.2,-.42,false).scale.set(1.1,1,.8);add(g,B(.5,.1,.14),dark,0,1.44,-.4,null);}
+  if(K.pack&&K.head!=='bubble'){add(g,S(.34),leather,0,1.2,-.42,false).scale.set(1.1,1,.8);add(g,B(.5,.1,.14),dark,0,1.44,-.4,null);}
+  if(K.head==='knight'||K.head==='luchador'){add(g,B(.9,.7,.04),scarf,0,1.1,-.38,null).rotation.x=.12;}   // cape
   // oversized revolver
   const gun=new THREE.Group();gun.position.set(.16,1.2,.66);g.add(gun);
-  const gs=type==='heavy'?1.35:1;gun.scale.setScalar(gs);
   add(gun,B(.1,.14,.3),steel,0,0,0,null);const br=add(gun,C(.045,.045,.42),steel,0,.03,.34,null);br.rotation.x=Math.PI/2;
-  const cy=add(gun,C(.09,.09,.16),vest,0,-.01,.02,null);cy.rotation.x=Math.PI/2;
+  const cy=add(gun,C(.09,.09,.16),dark,0,-.01,.02,null);cy.rotation.x=Math.PI/2;
   add(gun,B(.08,.22,.1),leather,0,-.16,-.12,null).rotation.x=-.35;
-  const mats=[vest,hair,scarf,skin,shirt,pants,leather,dark,white,steel];
-  const e={g,gun,parts,mats,type,T,P:PATTERNS[PAT_ORDER[i%PAT_ORDER.length]],s:T.s,hp:T.hp,alive:false,active:false,dying:0,respawn:0,fire:1,seen:0,strafe:1,strafeT:0,stuck:0,side:1,flashT:0,legL,legR,walk:Math.random()*6};
+  const mats=[vest,hair,scarf];   // team modes repaint the first and third; every one flashes when hit
+  g.traverse(o=>{const m=o.material;if(m&&!mats.includes(m)&&m.emissiveIntensity===1&&!m.transparent)mats.push(m);});
+  const e={g,gun,parts,mats,type,T,ch,P:PATTERNS[PAT_ORDER[i%PAT_ORDER.length]],s:T.s,hp:T.hp,alive:false,active:false,dying:0,respawn:0,fire:1,seen:0,strafe:1,strafeT:0,stuck:0,side:1,flashT:0,legL,legR,walk:Math.random()*6};
   for(const m of parts)m.userData.e=e;
   return e;
+}
+// give an existing fighter (your own body, or another player's) a different character
+function reskin(e,ch){
+  const n=makeEnemy(0,ch), was=e.g, inScene=!!was.parent;
+  n.g.position.copy(was.position);n.g.rotation.copy(was.rotation);n.g.visible=was.visible;
+  scene.remove(was);was.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.dispose)o.material.dispose();});
+  for(const k of ['g','gun','parts','mats','legL','legR','ch'])e[k]=n[k];
+  for(const m of e.parts)m.userData.e=e;
+  e.c0=undefined;e.tagCv=null;e.crown=null;
+  if(inScene)scene.add(e.g);
 }
 function botBurst(e){return Math.max(1,Math.round(e.T.burst*e.P.burst));}
 function botMag(e){return e.P===PATTERNS.sniper?4:e.type==='heavy'?30:e.type==='runner'?16:12;}
@@ -111,9 +188,11 @@ function spawnEnemy(e){
 function placeEnemies(){
   const n=net.on||mode==='range'?0:MAPS[mapIndex].count, allies=isTeam()?Math.floor((n-1)/2):0;
   let given=0;teamScore[0]=teamScore[1]=0;resetMode();
+  const cast=CHARS.map((K,k)=>k).sort(()=>Math.random()-.5);   // a fresh mix of characters each match
   enemies.forEach((e,i)=>{
     if(e.remote)return;
-    scene.remove(e.g);e.alive=false;e.dying=0;e.active=i<n;e.kills=0;e.deaths=0;e.name=NAMES[i];e.obj=i%3!==0;e.respawn=0;e.buddy=null;e.lead=0;unBoss(e);
+    scene.remove(e.g);if(i<n&&e.ch!==cast[i%cast.length])reskin(e,cast[i%cast.length]);
+    e.alive=false;e.dying=0;e.active=i<n;e.kills=0;e.deaths=0;e.name=NAMES[i];e.obj=i%3!==0;e.respawn=0;e.buddy=null;e.lead=0;unBoss(e);
     if(e.c0===undefined){
       e.c0=e.mats[0].color.getHex();e.c2=e.mats[2].color.getHex();
       e.tag=new THREE.Mesh(new THREE.ConeGeometry(.16,.3,4),new THREE.MeshBasicMaterial({color:0x4aa3ff}));

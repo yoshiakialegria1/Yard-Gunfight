@@ -127,14 +127,17 @@
       <div class="pickrow" id="weatherrow"><span class="lbl">Weather</span><div class="picks" id="weathers" role="group" aria-label="Weather"></div></div>
       <div class="actions">
         <button class="btn" id="btn-map-back" type="button">Back</button>
-        <button class="btn primary" id="btn-map-go" type="button">Next: choose a weapon</button>
+        <button class="btn primary" id="btn-map-go" type="button">Next: fighter and weapon</button>
       </div>
     </section>
 
     <!-- step 3: weapon -->
     <section class="screen" id="scr-gun" hidden>
       <p class="kicker" id="gunstep">Step 3 of 3</p>
-      <h1>Choose your weapon</h1>
+      <h1>Choose your fighter</h1>
+      <p class="hint">Your character. Everyone is the same size; the bots use the same cast.</p>
+      <div id="chars" role="group" aria-label="Choose your character"></div>
+      <h2 class="sub2">Weapon</h2>
       <p>Pick a main weapon, a sidearm and a perk. You keep them for the whole match. Heavier guns slow you down, and ammo is limited.</p>
       <div id="guns" role="group" aria-label="Choose your weapon"></div>
       <div class="pickrow"><span class="lbl">Sidearm</span><div id="guns2" class="picks" role="group" aria-label="Choose your sidearm"></div></div>
@@ -206,7 +209,7 @@
       <h1>Career</h1>
       <dl id="cstats"></dl>
       <h2 class="sub2">Outfit</h2>
-      <p class="hint">The colour you wear in third-person view. New colours unlock as your total kills go up.</p>
+      <p class="hint">The colour your character wears in third-person view. Original keeps the character's own colours; others unlock as your total kills go up.</p>
       <div class="picks" id="outfits" role="group" aria-label="Outfit"></div>
       <h2 class="sub2">Gun skins</h2>
       <p class="hint">Each gun earns its own finish: bronze at 25 kills, silver at 75, gold at 150.</p>
