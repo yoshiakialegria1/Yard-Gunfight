@@ -8,6 +8,7 @@ function equip(i){
 function killBot(e,by,head){
   const near=Math.hypot(e.g.position.x-player.pos.x,e.g.position.z-player.pos.z)<28;
   if(by===player||near)sfx.down(e.type);
+  killFeed(by===player?'You':by&&by.name||'',e.name,by===player);
   e.alive=false;e.deaths++;e.dying=.5;e.respawn=time+2.2;if(mode==='surv')wave.killed++;
   for(const m of e.mats)m.emissive.setHex(0);
   tmpA.set(e.g.position.x,1.3*e.s,e.g.position.z);puff(tmpA,0xf2b42c,.5,.2);
@@ -15,7 +16,8 @@ function killBot(e,by,head){
 }
 function hurtEnemy(e,amount,head){   // the player hits a bot
   if(!e.alive)return;
-  dmgNum(e,amount,head);
+  dmgNum(e,amount,head);showBar(e);
+  if(stats.pending){stats.pending=false;stats.hits++;if(head)stats.heads++;}
   if(e.remote){   // another player: they take the damage on their own screen
     e.flashT=.08;hitMark(head);blip(head?1500:900,.05,.05);if(head)sfx.ding();
     netSend({t:'hit',to:e.netId,dmg:Math.round(amount)});return;
@@ -60,7 +62,7 @@ function fire(follow){
   const g=GUNS[player.level];
   if(player.reloading>0||(!follow&&player.cool>0))return;
   if(player.ammo<=0){player.burstLeft=0;reload();return;}
-  player.ammo--;player.cool=g.rate;player.noiseT=time;vmKick=Math.min(1,vmKick+g.kick*8);
+  player.ammo--;player.cool=g.rate;player.noiseT=time;player.safeT=0;stats.shots++;stats.pending=true;vmKick=Math.min(1,vmKick+g.kick*8);
   if(g.burst&&!follow){player.burstLeft=g.burst-1;player.burstT=.07;}
   // recoil climbs while you fire and settles back when you stop
   if(!reduced){player.recoil=Math.min(.3,player.recoil+g.kick*.45);player.recoilYaw+=(Math.random()-.5)*g.kick*.35;}
@@ -156,9 +158,10 @@ function reload(){
   player.reloading=g.reload;sfx.reload(g.reload);hud();
 }
 function hurtPlayer(d,by){
-  if(state!=='play')return;
+  if(state!=='play'||time<player.safeT)return;   // a moment of safety after you respawn, until you shoot
   player.hp-=d;player.lastHurt=time;hitFrom(by);if(player.hp>0)sfx.hurt();else sfx.die();$('hurt').style.opacity=Math.min(1,.35+d/40);
   if(player.hp<=0){
+    killFeed(by&&by.name||'','You',false,true);
     player.hp=0;player.deaths++;state='dead';respawnAt=mode==='elim'?Infinity:time+2.5;trigger=false;
     feed((by&&by.name?by.name+' got you. ':'You went down. ')+'<span>'+(mode==='elim'?'Out until the next round':'Back in 2 seconds')+'</span>');
     if(net.on)netSend({t:'died',by:by&&by.netId||null});
@@ -172,5 +175,5 @@ function respawn(spot){
   if(spot){best=spot;bd=1e9;}
   for(let i=0;i<12;i++){const c=freeSpot(0);let m=1e9;for(const e of enemies)if(e.alive)m=Math.min(m,Math.hypot(e.g.position.x-c.x,e.g.position.z-c.z));if(m>bd){bd=m;best=c;}}
   player.pos.set(best.x,0,best.z);player.hp=100;player.vy=0;player.vx=player.vz=0;player.onGround=true;player.recoil=player.bloom=0;player.slideT=0;player.dashT=0;player.dashCd=0;
-  const g=GUNS[player.level];player.ammo=g.mag;player.reloading=0;state='play';streak=0;multi=0;hud();
+  const g=GUNS[player.level];player.ammo=g.mag;player.reloading=0;state='play';streak=0;multi=0;player.nades=2;player.safeT=time+1.5;hud();
 }

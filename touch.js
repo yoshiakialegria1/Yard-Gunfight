@@ -31,6 +31,7 @@ function touchFrame(){   // keep the buttons in step with the game
   $('t-aim').classList.toggle('off',!!player.knife);
   $('t-reload').classList.toggle('off',!!player.knife);
   $('t-dash').classList.toggle('off',player.dashCd>0);
+  {const n=$('t-nade'),l='Nade '+(player.nades||0);if(n.textContent!==l)n.textContent=l;n.classList.toggle('off',!player.nades);}
   $('t-board').classList.toggle('on',boardOn);$('t-view').classList.toggle('on',tpView);
   const s=$('t-swap'),l=player.knife?'Gun':'Knife';if(s.textContent!==l)s.textContent=l;
 }
@@ -43,6 +44,7 @@ function press(act,el,t){
   else if(act==='jump')jump();
   else if(act==='dash')dash();
   else if(act==='reload')reload();
+  else if(act==='nade')throwNade();
   else if(act==='swap')setKnife(!player.knife);
   else if(act==='aim'){if(!player.knife)zooming=!zooming;}
   else if(act==='crouch'){keys.KeyC=true;startSlide();}

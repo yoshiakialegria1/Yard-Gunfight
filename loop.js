@@ -197,12 +197,19 @@ function updateEnemies(dt){
 function updateRockets(dt){
   for(let i=rockets.length-1;i>=0;i--){
     const r=rockets[i];
+    if(r.rest){r.life-=dt;if(r.life<=0){const p=r.m.position.clone();scene.remove(r.m);rockets.splice(i,1);explode(p,r.g);if(state==='won')return;}continue;}
     r.vel.y-=r.grav*dt;
     const sp=r.vel.length(),step=sp*dt,dir=tmpD.copy(r.vel).divideScalar(sp);
     const targets=solids.slice();for(const e of enemies)if(e.alive&&hostile(player,e))targets.push(...e.parts);targets.push(floor);
     ray.set(r.m.position,dir);ray.far=step+.3;
     const hits=ray.intersectObjects(targets,false);
     r.life-=dt;
+    if(r.bounce&&hits.length&&r.life>0&&!(hits[0].object.userData&&hits[0].object.userData.e)){   // a grenade bounces off walls and the floor
+      const h=hits[0], n=h.face?tmpA.copy(h.face.normal).transformDirection(h.object.matrixWorld):tmpA.set(0,1,0);
+      {const vn=r.vel.dot(n);r.vel.addScaledVector(n,-vn).multiplyScalar(.7).addScaledVector(n,-vn*.4);}   // keeps most of its roll, loses most of its bouncer.m.position.copy(h.point).addScaledVector(n,.12);
+      if(r.vel.length()<.8)r.rest=true;else tone('square',900,700,.03,.03);
+      continue;
+    }
     if(hits.length||r.life<=0){
       const p=hits.length?hits[0].point.clone():r.m.position.clone();
       scene.remove(r.m);rockets.splice(i,1);explode(p,r.g);

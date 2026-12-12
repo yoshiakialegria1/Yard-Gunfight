@@ -186,7 +186,7 @@ function resetMode(){
   hill.mesh.visible=mode==='koth';hill.x=hill.z=99;
   if(mode==='koth')moveHill();
   round.n=1;round.over=0;
-  if(typeof placePacks==='function')placePacks();
+  if(typeof placePacks==='function'){placePacks();resetStats();}
   wave.n=1;wave.spawned=0;wave.killed=0;wave.startAt=time+1.5;
 }
 function canRespawn(e){

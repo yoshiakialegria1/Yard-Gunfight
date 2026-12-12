@@ -27,6 +27,7 @@ function hud(){
   $('gname').textContent=player.knife?'Knife':g.name;
   $('ammo').innerHTML=player.knife?'&mdash;':(player.reloading>0?'Reloading':player.ammo)+' <small>/ '+g.mag+'</small>';
   $('slot1').className=player.knife?'':'on';$('slot2').className=player.knife?'on':'';
+  $('slot3').textContent='G Grenade ×'+(player.nades||0);$('slot3').className=player.nades?'':'none';
   const solo=typeof net==='undefined'||!net.on;
   let lbl='Kills '+player.kills+' of '+GUN_GOAL+(solo?' · Lives '+Math.max(0,GUN_LIVES-player.deaths):'')+' · '+MAPS[mapIndex].name, prog=player.kills/GUN_GOAL;
   if(mode==='ffa'){

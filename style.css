@@ -356,3 +356,16 @@ body.touch #dmgdir i{left:-50px;top:-110px;width:100px}
 @media (max-width:900px){#guns{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:640px){#guns{grid-template-columns:repeat(2,1fr)}}
 #scr-lobby .setrow .lbl{width:64px}
+
+/* kill feed, enemy health bars, grenade slot */
+#kfeed{position:absolute;right:16px;top:14px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font:500 13px var(--body);color:var(--ink)}
+#kfeed div{background:rgba(12,17,20,.72);border-right:3px solid var(--line);padding:3px 9px;animation:kf 5s linear forwards}
+#kfeed div.mine{border-right-color:var(--accent)}#kfeed div.mine b:first-child{color:var(--accent)}
+#kfeed div.onme{border-right-color:var(--danger)}#kfeed div.onme b:last-child{color:#ff8a78}
+#kfeed b{font-weight:600}
+@keyframes kf{0%,85%{opacity:1}100%{opacity:0}}
+body.touch #kfeed{display:none}
+.ehp{position:absolute;display:none;width:48px;height:6px;transform:translate(-50%,-50%);background:rgba(10,15,18,.75);border:1px solid rgba(0,0,0,.7);pointer-events:none}
+.ehp i{display:block;height:100%;background:var(--danger)}
+#slot3.none{opacity:.4}
+#t-nade{width:52px;height:52px;right:calc(98px + var(--sr));bottom:calc(222px + var(--sb));font-size:10px}

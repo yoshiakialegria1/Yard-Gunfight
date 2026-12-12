@@ -192,7 +192,7 @@ function finish(by){
   const secs=Math.round(time-startTime);
   text+=' Time: '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')+'.';
   if(net.on&&!net.host)text+=' Waiting for the host to start the next match.';
-  $('etitle').textContent=title||(won?'You win':'You lose');$('etext').textContent=text;
+  $('etitle').textContent=title||(won?'You win':'You lose');$('etext').textContent=text+(net.on?'':statsLine());
   $('ehead').textContent=boardTitle();drawBoard($('etable'));
   $('btn-again').hidden=net.on&&!net.host;$('btn-again').textContent=net.on?'Back to the room':'Play again';
   $('btn-change').hidden=net.on;$('btn-end-menu').textContent=net.on?'Leave room':'Main menu';
@@ -320,6 +320,7 @@ document.addEventListener('keydown',e=>{
   else if(e.code==='KeyQ')dash();
   else if(e.code==='KeyR')reload();
   else if(e.code==='KeyV')setView(!tpView);
+  else if(e.code==='KeyG')throwNade();
   else if(e.code==='Digit1')setKnife(false);
   else if(e.code==='Digit2')setKnife(true);
 });

@@ -103,7 +103,7 @@ function hitFrom(by){
 /* ---------- kill streaks ---------- */
 let streak=0, multi=0, multiT=-9;
 function killWord(head){
-  streak++;multi=time-multiT<3.5?multi+1:1;multiT=time;
+  streak++;stats.best=Math.max(stats.best,streak);multi=time-multiT<3.5?multi+1:1;multiT=time;
   const m=multi===2?'Double kill. ':multi===3?'Triple kill. ':multi>3?'Multi kill. ':'';
   const s=streak===5?'Killing spree. ':streak===10?'Unstoppable. ':'';
   if(m||s)setTimeout(()=>blip(1320,.14,.07),200);
@@ -121,7 +121,7 @@ settingsUI();
 
 /* ---------- once a frame ---------- */
 function viewFrame(dt){
-  updateAvatar(dt);
+  updateAvatar(dt);updateBars(dt);
   if(state==='play'||state==='dead')updatePacks(dt);
   camDip-=camDip*Math.min(1,dt*9);
   if(dmgT>0){
@@ -131,4 +131,55 @@ function viewFrame(dt){
     dmgEl.style.transform='rotate('+Math.atan2(r,f).toFixed(3)+'rad)';
     dmgEl.style.opacity=state==='play'?Math.max(0,Math.min(1,dmgT)).toFixed(2):0;
   }
+}
+
+/* ---------- grenades: G throws one; it bounces and goes off after a short fuse ---------- */
+const NADE={dmg:130};
+let nadeCd=0;
+player.nades=2;player.safeT=0;
+function throwNade(){
+  if(state!=='play'||player.nades<=0||time<nadeCd)return;
+  player.nades--;nadeCd=time+.8;player.safeT=0;
+  const dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+  const m=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),new THREE.MeshStandardMaterial({color:0x3d4a2c,roughness:.6}));
+  m.position.copy(eye()).addScaledVector(dir,.6);
+  const vel=dir.multiplyScalar(17);vel.y+=4.5;vel.x+=player.vx*.6;vel.z+=player.vz*.6;
+  scene.add(m);rockets.push({m,vel,grav:20,g:NADE,life:1.9,bounce:true});
+  sfx.swing();hud();
+}
+
+/* ---------- kill feed in the top right ---------- */
+const kfeedEl=$('kfeed');
+function killFeed(by,victim,mine,onMe){
+  const d=document.createElement('div');if(mine)d.className='mine';else if(onMe)d.className='onme';
+  const a=document.createElement('b');a.textContent=by||'';const c=document.createElement('b');c.textContent=victim;
+  d.append(a,document.createTextNode(by?' ▸ ':''),c);
+  kfeedEl.appendChild(d);while(kfeedEl.children.length>4)kfeedEl.firstChild.remove();
+  setTimeout(()=>d.remove(),5000);
+}
+
+/* ---------- health bars over enemies you have just hit ---------- */
+const barV=new THREE.Vector3();
+function showBar(e){
+  if(!e.bar){e.bar=document.createElement('div');e.bar.className='ehp';e.bar.appendChild(document.createElement('i'));hudEl.appendChild(e.bar);}
+  e.barT=2.5;
+}
+function updateBars(dt){
+  for(const e of enemies){
+    if(!e.bar)continue;
+    if(e.barT>0)e.barT-=dt;
+    let on=e.barT>0&&e.alive&&state==='play';
+    if(on){barV.set(e.g.position.x,2.45*e.s,e.g.position.z).project(camera);on=barV.z<1&&Math.abs(barV.x)<1&&Math.abs(barV.y)<1;}
+    e.bar.style.display=on?'block':'none';
+    if(on){e.bar.style.left=((barV.x*.5+.5)*100).toFixed(2)+'%';e.bar.style.top=((-barV.y*.5+.5)*100).toFixed(2)+'%';
+      e.bar.firstChild.style.width=Math.max(0,Math.min(100,e.hp/e.maxHp*100)).toFixed(0)+'%';}
+  }
+}
+
+/* ---------- match stats for the end screen ---------- */
+const stats={shots:0,hits:0,heads:0,best:0,pending:false};
+function resetStats(){stats.shots=stats.hits=stats.heads=stats.best=0;stats.pending=false;kfeedEl.textContent='';}
+function statsLine(){
+  const acc=stats.shots?Math.round(Math.min(1,stats.hits/stats.shots)*100):0;
+  return ' Accuracy '+acc+'% · '+stats.heads+(stats.heads===1?' headshot':' headshots')+' · best streak '+stats.best+'.';
 }

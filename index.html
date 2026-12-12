@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Yard Gunfight</title>
-<meta name="claude:search" content="A first-person shooter played in the browser with mouse and keyboard, or on a phone or tablet with on-screen touch controls. You pick one of six modes (manhunt, free-for-all, team fight, king of the hill, elimination or survival waves), a bot difficulty, one of ten maps and one of twenty-two weapons that you keep for the whole match, or open a multiplayer room that friends join with a code. Each bot has its own attack pattern: rushers, flankers, skirmishers, snipers, gunners and ambushers. You can switch between first-person and third-person view, sprint, slide, crouch, dash, double jump, lean and climb onto crates, with momentum movement, reload animations, recoil, damage numbers and health packs. Includes a knife as a second weapon, a minimap radar, a scoreboard on Tab, synthesised sound effects and music.">
+<meta name="claude:search" content="A first-person shooter played in the browser with mouse and keyboard, or on a phone or tablet with on-screen touch controls. You pick one of six modes (manhunt, free-for-all, team fight, king of the hill, elimination or survival waves), a bot difficulty, one of ten maps and one of twenty-two weapons that you keep for the whole match, or open a multiplayer room that friends join with a code. Each bot has its own attack pattern: rushers, flankers, skirmishers, snipers, gunners and ambushers. You can switch between first-person and third-person view, sprint, slide, crouch, dash, double jump, lean and climb onto crates, with momentum movement, reload animations, recoil, damage numbers, grenades, a kill feed and health packs. Includes a knife as a second weapon, a minimap radar, a scoreboard on Tab, synthesised sound effects and music.">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 
@@ -20,11 +20,12 @@
   <div id="rld"><div id="rldfill"></div></div>
   <div id="dmgdir"><i></i></div>
   <div id="feed"></div>
+  <div id="kfeed"></div>
   <canvas id="mini" width="320" height="320" aria-hidden="true"></canvas>
   <div id="board" hidden><div class="box"><div class="lbl" id="btitle"></div><table id="btable"></table></div></div>
   <div class="box" id="ladder"><div class="lbl" id="ladlbl"></div><div id="pips"></div></div>
   <div class="box" id="health"><div class="lbl">Health</div><div id="hpnum">100</div><div id="hpbar"><div id="hpfill"></div></div><div id="dashrow"><span class="lbl">Dash</span><div id="dashbar"><div id="dashfill"></div></div></div></div>
-  <div class="box" id="gun"><div class="lbl">Weapon</div><div id="gname">Pistol</div><div id="ammo">12 <small>/ 12</small></div><div id="slots"><span id="slot1" class="on">1 Gun</span><span id="slot2">2 Knife</span></div></div>
+  <div class="box" id="gun"><div class="lbl">Weapon</div><div id="gname">Pistol</div><div id="ammo">12 <small>/ 12</small></div><div id="slots"><span id="slot1" class="on">1 Gun</span><span id="slot2">2 Knife</span><span id="slot3">G Grenade ×2</span></div></div>
 </div>
 <div id="touch">
   <div id="stick"><i></i></div>
@@ -33,6 +34,7 @@
   <button type="button" class="tb sm" id="t-view" data-act="view">View</button>
   <button type="button" class="tb sm" id="t-swap" data-act="swap">Knife</button>
   <button type="button" class="tb" id="t-dash" data-act="dash">Dash</button>
+  <button type="button" class="tb" id="t-nade" data-act="nade">Nade 2</button>
   <button type="button" class="tb" id="t-reload" data-act="reload">Reload</button>
   <button type="button" class="tb" id="t-aim" data-act="aim">Aim</button>
   <button type="button" class="tb" id="t-crouch" data-act="crouch">Crouch</button>
@@ -72,6 +74,7 @@
         <dt>Q</dt><dd>Dash in the direction you are moving.</dd>
         <dt>Z / X</dt><dd>Lean left or right to peek round cover.</dd>
         <dt>1 / 2</dt><dd>Gun or knife. The mouse wheel also swaps. A stab from behind kills outright.</dd>
+        <dt>G</dt><dd>Throw a grenade. You get two each life; they bounce and go off after a short fuse.</dd>
         <dt>V</dt><dd>Switch between first-person and third-person view.</dd>
         <dt>Tab</dt><dd>Hold to see the scoreboard.</dd>
         <dt>Minimap</dt><dd>You are the yellow arrow, team-mates are blue. Enemies show in red when they are close or have just fired.</dd>
@@ -84,6 +87,7 @@
         <dt>Fire / Aim</dt><dd>Hold Fire to shoot. Aim zooms in until you tap it again.</dd>
         <dt>Jump</dt><dd>Tap again in the air for a double jump.</dd>
         <dt>Crouch</dt><dd>Hold to crouch. Tap while sprinting to slide.</dd>
+        <dt>Nade</dt><dd>Throws a grenade where you are looking. Two each life.</dd>
         <dt>Dash</dt><dd>Dash the way you are moving. The button dims while it recharges.</dd>
         <dt>Knife</dt><dd>Swaps between your gun and the knife. A stab from behind kills outright.</dd>
         <dt>Top left</dt><dd>Pause, scoreboard and View, which switches between first and third person. The gun reloads itself when it runs dry, or tap Reload.</dd>
