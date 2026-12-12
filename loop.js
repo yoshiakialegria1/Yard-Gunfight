@@ -130,14 +130,14 @@ function updateEnemies(dt){
     if(P===PATTERNS.flanker&&e.flankT<=0&&e.flankCd<=0&&dist>10&&!e.flee)planFlank(e,tp);
     // badly hurt bots break line of sight, recover, then come back
     if(e.fleeCd>0)e.fleeCd-=dt;
-    if(!e.flee&&T.flees&&e.hp<e.maxHp*.4&&e.fleeCd<=0){e.flee=true;e.fleeT=0;}
+    if(!e.flee&&T.flees&&e.hp<e.maxHp*.4&&e.fleeCd<=0){e.flee=true;e.fleeT=0;e.wantDash=true;}
     if(e.flee){
       e.fleeT+=dt;if(!sees)e.hp=Math.min(e.maxHp,e.hp+e.maxHp*.15*dt);
       if(e.hp>=e.maxHp*.75||e.fleeT>7){e.flee=false;e.fleeCd=8;}
     }
     // side-step when the player's crosshair is on them
     e.dodgeCd-=dt;
-    if(sees&&e.dodgeCd<=0&&(isP?-(tmpD.x*nx+tmpD.z*nz)>.985:Math.random()<.02)){e.strafe=-e.strafe;e.strafeT=.5+Math.random()*.6;e.dodgeCd=(.5+Math.random()*.7)/D.dodge;}
+    if(sees&&e.dodgeCd<=0&&(isP?-(tmpD.x*nx+tmpD.z*nz)>.985:Math.random()<.02)){e.strafe=-e.strafe;e.strafeT=.5+Math.random()*.6;e.dodgeCd=(.5+Math.random()*.7)/D.dodge;if(Math.random()<.3*D.dodge)botDash(e,-nz*e.strafe,nx*e.strafe);}
     e.strafeT-=dt;if(e.strafeT<=0){e.strafe=Math.random()<.5?-1:1;e.strafeT=.8+Math.random()*1.6;}
     let mx=0,mz=0,d=null,hold=1,cg=null;
     // squads: team-mates work in pairs, taking turns to push while the other covers
@@ -167,12 +167,17 @@ function updateEnemies(dt){
       else if(sq===1&&sees&&dist>P.near+1){mx+=nx*1.1;mz+=nz*1.1;}                                           // pushing
       else if(sq===2&&!sees&&bud.field&&mode!=='koth'&&Math.hypot(bud.g.position.x-p.x,bud.g.position.z-p.z)>9){d=navDir(p,false,bud.field);if(d){mx=d[0];mz=d[1];}}   // stay with your partner
     }
-    const want=Math.hypot(mx,mz), ml=want||1, sp=T.speed*P.speed*hold*D.speed*e.spdMul*(e.flee?1.15:1), ox=p.x, oz=p.z;
-    p.x+=mx/ml*sp*dt;p.z+=mz/ml*sp*dt;
+    const want=Math.hypot(mx,mz), ml=want||1, ox=p.x, oz=p.z;
+    // the moves a player has: dash, slide, jump and crouch
+    const mv=botMoves(e,dt,mx/ml,mz/ml,want>.01,sees,dist,hold,P,D);
+    const sp=T.speed*P.speed*hold*D.speed*e.spdMul*(e.flee?1.15:1)*mv;
+    if(e.dashT>0){p.x+=e.ddx*22*dt;p.z+=e.ddz*22*dt;}
+    else if(e.slideT>0){p.x+=e.sdx*sp*dt;p.z+=e.sdz*sp*dt;}
+    else{p.x+=mx/ml*sp*dt;p.z+=mz/ml*sp*dt;}
     for(const o of enemies){if(o===e||!o.alive)continue;const ex=p.x-o.g.position.x,ez=p.z-o.g.position.z,ed=Math.hypot(ex,ez);if(ed<1.2&&ed>.001){p.x+=ex/ed*(1.2-ed)*.5;p.z+=ez/ed*(1.2-ed)*.5;}}
     collide(p,.5*e.s);
     const moved=Math.hypot(p.x-ox,p.z-oz);
-    if(want>.01&&moved<sp*dt*.35&&e.stuck<=0){e.stuck=.5+Math.random()*.5;e.side=Math.random()<.5?-1:1;}
+    if(want>.01&&moved<sp*dt*.35&&e.stuck<=0&&e.dashT<=0&&e.slideT<=0){e.stuck=.5+Math.random()*.5;e.side=Math.random()<.5?-1:1;}
     e.walk+=moved*4/e.s;e.legL.rotation.x=Math.sin(e.walk)*.6;e.legR.rotation.x=-Math.sin(e.walk)*.6;
     {let da=Math.atan2(dx,dz)-e.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));e.g.rotation.y+=da*Math.min(1,dt*10);}   // turn, don't snap
     // short bursts; aim tightens the longer they keep the target in view
@@ -188,9 +193,9 @@ function updateEnemies(dt){
       const motion=isP?(evade?.45:moving?.75:1)*(player.crouch?.85:1):.8;
       const lean=isP&&player.lean?.85:1;
       const snipe=P===PATTERNS.sniper;
-      const chance=Math.min(.92,Math.max(.08,snipe?.5:Math.min(.55,.62-dist*.013))*(.6+Math.min(e.seen,2)*.25)*motion*lean*T.acc*P.acc*D.acc*(time<e.blind?.15:1)*(sq===2?1.15:1));
+      const chance=Math.min(.92,Math.max(.08,snipe?.5:Math.min(.55,.62-dist*.013))*(.6+Math.min(e.seen,2)*.25)*motion*lean*T.acc*P.acc*D.acc*(time<e.blind?.15:1)*(sq===2?1.15:1)*(p.y>.05||e.dashT>0?.6:e.cr<.9&&e.slideT<=0?1.1:1));
       const hit=Math.random()<chance;
-      tmpA.set(p.x+nx*1.2*e.s,1.22*e.s,p.z+nz*1.2*e.s);
+      tmpA.set(p.x+nx*1.2*e.s,p.y+1.22*e.s*e.cr,p.z+nz*1.2*e.s);
       aimPoint(t,tmpB);tmpB.y-=.3;
       if(!hit){tmpB.x+=(Math.random()-.5)*2.4;tmpB.y+=(Math.random()-.2)*1.6;tmpB.z+=(Math.random()-.5)*2.4;}
       e.lastShot=time;tracer(tmpA,tmpB,snipe?0xffffff:e.team===0?0x7fc4ff:0xff7a5c,snipe?.3:undefined);puff(tmpA,0xffc27a,.14,.05);

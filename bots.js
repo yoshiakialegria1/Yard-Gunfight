@@ -104,7 +104,7 @@ function spawnEnemy(e){
   const s=mode==='elim'||mode==='ctf'?sideSpot(e.team):freeSpot(20);e.g.position.set(s.x,0,s.z);e.g.rotation.x=0;unBoss(e);e.carry=null;e.nadeCd=time+4+Math.random()*10;e.maxHp=e.T.hp*(hostile(player,e)?DIFF.hp:1);e.spdMul=1;e.lastShot=-9;
   if(mode==='surv'){wave.spawned++;const k=wave.n-1;e.maxHp*=1+k*.1;e.spdMul=1+Math.min(.45,k*.04);if(wave.n%5===0&&!wave.boss){wave.boss=true;makeBoss(e);}}
   e.hp=e.maxHp;e.alive=true;e.dying=0;e.seen=0;e.fire=1+Math.random();e.flee=false;e.fleeT=0;e.fleeCd=0;e.dodgeCd=0;e.burstLeft=botBurst(e);e.stuck=0;e.tgt=null;e.pickT=0;
-  e.mag=botMag(e);e.rel=0;e.hideT=0;e.waitT=0;e.flankT=0;e.flankCd=Math.random()*3;
+  e.mag=botMag(e);e.rel=0;e.hideT=0;e.dashT=0;e.dashCd=1+Math.random()*2;e.vy=0;e.slideT=0;e.slideCd=2;e.jumpCd=1+Math.random()*2;e.cr=1;e.g.position.y=0;e.waitT=0;e.flankT=0;e.flankCd=Math.random()*3;
   for(const m of e.mats)m.emissive.setHex(0);
   scene.add(e.g);
 }
@@ -252,11 +252,11 @@ function teamOf(t){return t===player?0:t.team;}
 function hostile(a,b){return teamOf(a)!==teamOf(b);}
 function posOf(t){return t===player?player.pos:t.g.position;}
 function isAliveT(t){return t===player?(state==='play'||(mode==='gun'&&state==='dead')):t.alive;}
-function aimPoint(t,out){return t===player?out.copy(eye()):out.set(t.g.position.x,1.6*t.s,t.g.position.z);}
+function aimPoint(t,out){return t===player?out.copy(eye()):out.set(t.g.position.x,t.g.position.y+1.6*t.s*(t.cr||1),t.g.position.z);}
 function canSee(e,t){
   if(t===player&&state!=='play')return false;
   if(smokes.length&&smokeBlocks(e.g.position,posOf(t)))return false;
-  tmpA.set(e.g.position.x,1.8*e.s,e.g.position.z);
+  tmpA.set(e.g.position.x,e.g.position.y+1.8*e.s*(e.cr||1),e.g.position.z);
   aimPoint(t,tmpB).sub(tmpA);const d=tmpB.length();tmpB.normalize();
   ray.set(tmpA,tmpB);ray.far=d;
   return ray.intersectObjects(solids,false).length===0;

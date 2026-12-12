@@ -319,3 +319,49 @@ function extrasFrame(dt){
 function extrasMode(dt){   // called from updateMode
   if(mode==='ctf')ctfUpdate(dt);else if(mode==='range')rangeUpdate(dt);
 }
+
+/* ---------- bots move like players: they dash, slide, jump and crouch ---------- */
+function botDash(e,dx,dz){
+  if(e.dashCd>0||e.dashT>0||e.boss)return false;
+  const l=Math.hypot(dx,dz);if(l<.01)return false;
+  e.dashT=.16;e.dashCd=(2.5+Math.random()*2)*DIFF.pause;e.ddx=dx/l;e.ddz=dz/l;e.slideT=0;
+  const p=e.g.position, d=Math.hypot(p.x-player.pos.x,p.z-player.pos.z);
+  if(d<30){const b=panBus(p), v=.16*(1-d/30);hiss('bandpass',500,3200,.22,v,0,b);tone('sine',300,700,.15,v*.25,0,b);}
+  return true;
+}
+function botMoves(e,dt,ux,uz,moving,sees,dist,hold,P,D){   // returns a speed multiplier for this frame
+  const p=e.g.position, onGround=p.y<=.001;
+  e.dashCd-=dt;e.slideCd-=dt;e.jumpCd-=dt;
+  // dash: out of a grenade's ring, to break away when hurt, or to close the last few metres
+  if(e.dashCd<=0&&e.dashT<=0){
+    let nade=null;
+    for(const r of rockets)if(r.bounce&&r.kind==='frag'&&r.by!==e&&Math.hypot(r.m.position.x-p.x,r.m.position.z-p.z)<5){nade=r;break;}
+    if(nade)botDash(e,p.x-nade.m.position.x,p.z-nade.m.position.z);
+    else if(e.wantDash&&moving)botDash(e,ux,uz);
+    else if(sees&&moving&&(P===PATTERNS.rusher||e.type==='runner')&&dist>7&&dist<15&&Math.random()<dt*1.2)botDash(e,ux,uz);
+    else if(e.carry&&moving&&Math.random()<dt*.8)botDash(e,ux,uz);
+  }
+  e.wantDash=false;
+  if(e.dashT>0){
+    e.dashT-=dt;
+    if(Math.random()<.7){tmpB.set(p.x,p.y+1*e.s,p.z);puff(tmpB,0xdfe6ea,.22,.18);}
+  }
+  // slide: a running bot drops into a slide as it comes into view
+  if(e.slideT>0){e.slideT-=dt;}
+  else if(onGround&&e.slideCd<=0&&e.dashT<=0&&sees&&moving&&hold>=1&&!e.boss&&dist>6&&dist<18&&e.type!=='heavy'&&Math.random()<dt*.5*D.dodge){
+    e.slideT=.7;e.slideCd=4+Math.random()*3;e.sdx=ux;e.sdz=uz;
+    const d=Math.hypot(p.x-player.pos.x,p.z-player.pos.z);if(d<25)hiss('bandpass',2200,350,.6,.12*(1-d/25),0,panBus(p));
+  }
+  // jump: hop about in a gunfight to be harder to hit
+  if(onGround&&e.jumpCd<=0&&e.slideT<=0&&sees&&moving&&!e.boss&&e.type!=='heavy'&&Math.random()<dt*.45*D.dodge){e.vy=7.2;e.jumpCd=1.5+Math.random()*2.5;}
+  if(!onGround||e.vy>0){
+    e.vy-=20*dt;p.y+=e.vy*dt;
+    if(p.y<=0){p.y=0;e.vy=0;}
+  }
+  // crouch: steady bots get low while they hold an angle
+  const low=e.slideT>0?.6:(hold<.5&&sees&&onGround)||e.waitT>0?.72:1;
+  e.cr+=(low-e.cr)*Math.min(1,dt*10);
+  e.g.scale.set(e.s,e.s*e.cr,e.s);
+  e.g.rotation.x=e.slideT>0?-.45:e.dashT>0?.25:0;
+  return e.slideT>0?1.55:1;
+}
