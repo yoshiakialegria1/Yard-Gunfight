@@ -31,7 +31,8 @@ function hud(){
   $('arfill').style.width=Math.min(100,(player.armor||0)*2)+'%';
   const solo=typeof net==='undefined'||!net.on;
   let lbl='Kills '+player.kills+' of '+GUN_GOAL+(solo?' · Lives '+Math.max(0,GUN_LIVES-player.deaths):'')+' · '+MAPS[mapIndex].name, prog=player.kills/GUN_GOAL;
-  if(mode==='ffa'){
+  if(mode==='race'){lbl='Gun '+(raceStep+1)+' of '+RACE.length+(RACE[raceStep+1]!==undefined?' · Next '+GUNS[RACE[raceStep+1]].name:' · Last one')+' · Lives '+Math.max(0,GUN_LIVES-player.deaths);prog=raceStep/RACE.length;}
+  else if(mode==='ffa'){
     let lead=null;for(const e of enemies)if(e.active&&(!lead||e.kills>lead.kills))lead=e;
     lbl='You '+player.kills+' · '+(lead?lead.name+' '+lead.kills:'')+' · First to '+FFA_GOAL;
   }else if(mode==='team')lbl='Blue '+teamScore[0]+' · Red '+teamScore[1]+' · First to '+TEAM_GOAL;
@@ -41,11 +42,11 @@ function hud(){
     lbl='Round '+round.n+' · Blue '+teamScore[0]+' · Red '+teamScore[1]+' · '+b+' v '+r+' alive';
   }else if(mode==='ctf')lbl='Blue '+teamScore[0]+' · Red '+teamScore[1]+' · '+modeDef().goal+' captures win'+(flags[1].carrier===player?' · You have the flag':flags[0].carrier?' · They have your flag':'');
   else if(mode==='range'){const s=Math.max(0,Math.ceil(range.endAt-time));lbl='Score '+range.score+' · '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' left · Best '+range.best;prog=1-s/60;}
-  else if(mode==='surv')lbl='Wave '+wave.n+' · '+Math.min(wave.killed,waveQuota())+' of '+waveQuota()+' down · '+player.kills+' kills';
+  else if(isSurv())lbl='Wave '+wave.n+' · '+Math.min(wave.killed,waveQuota())+' of '+waveQuota()+' down · '+player.kills+' kills';
   $('ladlbl').textContent=lbl;
   if(mode==='ffa')prog=player.kills/FFA_GOAL;
   else if(isTeam())prog=teamScore[0]/modeDef().goal;
-  else if(mode==='surv')prog=wave.killed/waveQuota();
+  else if(isSurv())prog=wave.killed/waveQuota();
   const full=Math.min(20,Math.floor(prog*20));
   [...pips.children].forEach((b,i)=>{b.className=i<full?'done':i===full?'now':'';});
 }
@@ -87,7 +88,7 @@ function drawBoard(table){
 }
 function boardTitle(){
   const M=MODES.find(m=>m.id===mode);
-  return M.name+' · '+MAPS[mapIndex].name+' · '+DIFF.name+(mode==='ffa'?' · First to '+FFA_GOAL:mode==='gun'?' · First to '+GUN_GOAL:mode==='surv'?' · Wave '+wave.n:mode==='range'?' · '+range.score+' points':mode==='elim'?' · Round '+round.n:'');
+  return M.name+' · '+MAPS[mapIndex].name+' · '+DIFF.name+(mode==='ffa'?' · First to '+FFA_GOAL:mode==='gun'?' · First to '+GUN_GOAL:isSurv()?' · Wave '+wave.n:mode==='range'?' · '+range.score+' points':mode==='elim'?' · Round '+round.n:'');
 }
 function showBoard(on){
   boardOn=on;$('board').hidden=!on;
@@ -132,10 +133,11 @@ function drawMini(){
     if(!e.alive)continue;
     const p=e.g.position, foe=hostile(player,e);
     // enemies only show when they are close or have just fired; your own team always shows
-    if(foe&&!(time-e.lastShot<=2.5)&&Math.hypot(p.x-player.pos.x,p.z-player.pos.z)>16)continue;
+    if(foe&&!(time-e.lastShot<=2.5)&&time>radarT&&Math.hypot(p.x-player.pos.x,p.z-player.pos.z)>16)continue;
     c.beginPath();c.arc(X(p.x),X(p.z),7,0,Math.PI*2);
     c.fillStyle=foe?'#ff5a4a':'#4aa3ff';c.fill();c.lineWidth=1.5;c.strokeStyle='rgba(0,0,0,.6)';c.stroke();
   }
+  if(typeof pings!=='undefined')for(const q of pings){c.beginPath();c.moveTo(X(q.x),X(q.z)-9);c.lineTo(X(q.x)+8,X(q.z));c.lineTo(X(q.x),X(q.z)+9);c.lineTo(X(q.x)-8,X(q.z));c.closePath();c.fillStyle='#f2b42c';c.fill();c.lineWidth=2;c.strokeStyle='#0c1114';c.stroke();}
   c.save();c.translate(X(player.pos.x),X(player.pos.z));c.rotate(-player.yaw);
   c.beginPath();c.moveTo(0,-19);c.lineTo(12,12);c.lineTo(0,5);c.lineTo(-12,12);c.closePath();
   c.fillStyle=state==='dead'?'#8a8f92':'#f2b42c';c.fill();c.lineWidth=2;c.strokeStyle='#0c1114';c.stroke();

@@ -158,6 +158,7 @@ function paintSky(M){
 const solids=[];   // meshes that block bullets and sight
 const boxes=[];    // {x0,x1,z0,z1,h} for movement; h is the height of the top
 const mapObjs=[];  // everything a map adds, removed when the map changes
+const zones=[];    // patches of lava (burns) and shallow water (slows): {kind,x0,x1,z0,z1}
 let neonEdges=false;
 function addBox(x,z,w,d,h,color,glow,t){
   const geo=new THREE.BoxGeometry(w,h,d);
@@ -615,6 +616,9 @@ function buildBeach(){
     const sail=decoBox(k*8,5.6,-2,.08,3.4,5,0xe8e0c8);sail.rotation.y=k*.25;
   }
   decoBox(0,.4,-2,6,.5,4.4,0x4a3320,0,'planks');
+  for(const [x,z,w,d] of [[-8,-18,12,7],[6,14,10,6],[-24,6,6,9]]){   // tide pools: wading through slows you down
+    const m=decoBox(x,.03,z,w,.05,d,0x3aa0c8,0x0a3a4a);m.material.transparent=true;m.material.opacity=.75;zones.push({kind:'water',x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2});
+  }
   // beach huts, a pier and a lifeguard tower
   for(const [x,z,c] of [[-22,18,0xe8a03a],[-14,22,0x3a8ad0],[22,20,0xd0392b]]){addBox(x,z,4,4,2.6,0xf1ead8,0,'planks');roof(x,z,4,4,2.6,1.6,c);decoBox(x,1.05,z-2.04,1,2.1,.1,c);}
   addBox(20,-22,3,14,.9,wood,0,'planks');for(let z=-28;z<=-16;z+=4)for(const i of [-1,1])decoBox(20+i*1.4,.9,z,.2,1.8,.2,0x5a4028);   // pier
@@ -657,7 +661,7 @@ function buildRoof(){
 function buildVolcano(){
   seed=90011;
   const basalt=0x2a2624, ash=0x3a3431, glow=0xff5a1a;
-  const lava=(x,z,w,d)=>{const m=decoBox(x,.04,z,w,.06,d,0xff7a1a,0xff4a00);m.material.emissiveIntensity=1.4;lamp(x,1.2,z,0xff6a2a,1.3);};
+  const lava=(x,z,w,d)=>{const m=decoBox(x,.04,z,w,.06,d,0xff7a1a,0xff4a00);m.material.emissiveIntensity=1.4;lamp(x,1.2,z,0xff6a2a,1.3);zones.push({kind:'lava',x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2});};
   lava(0,0,5,5);lava(-18,14,7,3);lava(17,-15,3,8);lava(-14,-20,4,4);lava(20,18,5,3);
   // basalt columns in clusters, a forge in the middle and broken bridges
   for(const [cx,cz] of [[-10,8],[10,-8],[-22,-8],[22,6],[0,-22],[0,22],[-8,-12],[9,13]]){
@@ -699,27 +703,27 @@ function buildPines(){
   clouds(6,0xf4f6f7);
 }
 const MAPS=[
- {name:'Container Yard',desc:'Open daylight yard with long sight lines.',count:7,sky:0xa9bcc6,zen:0x5f86a8,fog:[30,110],ground:'asphalt',floor:'#474f53',out:0x3f474b,line:'rgba(242,180,44,.6)',hemi:[0xdfeaf0,0x4a4a40,.85],sun:[0xfff0d0,.95],sunPos:[30,50,20],wall:0x8a9296,wallT:'concrete',wallH:5,build:buildYard},
+ {name:'Container Yard',desc:'Open daylight yard with long sight lines.',count:7,sky:0xa9bcc6,zen:0x5f86a8,fog:[30,110],ground:'asphalt',floor:'#474f53',out:0x3f474b,line:'rgba(242,180,44,.6)',hemi:[0xdfeaf0,0x4a4a40,.85],sun:[0xfff0d0,.95],sunPos:[30,50,20],wall:0x8a9296,wallT:'concrete',wallH:5,pads:2,zip:[-25,-25,24,24,8.5],build:buildYard},
  {name:'Night Depot',desc:'Dark warehouse. Pillars, racks and tight lanes.',count:9,sky:0x0c121c,zen:0x05070c,fog:[10,60],ground:'concrete',floor:'#2f353c',out:0x0c121c,line:'rgba(230,170,40,.55)',hemi:[0x8ea3c4,0x1c2026,.6],sun:[0x9db8ff,.25],sunPos:[10,60,10],wall:0x3a424c,wallT:'metal',wallH:9.5,roof:true,camY:7,build:buildDepot},
- {name:'Desert Ruins',desc:'A maze of broken sandstone walls.',count:10,sky:0xe8c796,zen:0x6fa8d0,fog:[35,130],ground:'sand',floor:'#b89868',out:0xb89868,line:'',hemi:[0xfff1d6,0x8a6a40,.72],sun:[0xffe0a8,.85],sunPos:[40,45,-20],wall:0xb89464,wallT:'stone',wallH:4,build:buildRuins},
+ {name:'Desert Ruins',desc:'A maze of broken sandstone walls.',count:10,sky:0xe8c796,zen:0x6fa8d0,fog:[35,130],ground:'sand',floor:'#b89868',out:0xb89868,line:'',hemi:[0xfff1d6,0x8a6a40,.72],sun:[0xffe0a8,.85],sunPos:[40,45,-20],wall:0xb89464,wallT:'stone',wallH:4,turrets:1,build:buildRuins},
  {name:'Ghost Town',desc:'A main street, alleys and porches at sunset.',count:8,sky:0xe9a36c,zen:0x5a5a8a,fog:[30,120],ground:'dirt',floor:'#a8845a',out:0xa07a52,line:'',hemi:[0xffd9b0,0x70503a,.85],sun:[0xffb070,1],sunPos:[60,22,10],wall:0x7a5a40,wallT:'planks',wallH:4.5,build:buildTown},
  {name:'Green Village',desc:'Cottages, a market square, a barn and fenced fields.',count:8,sky:0xbfe0f2,zen:0x4a90d0,fog:[40,140],ground:'grass',floor:'#5d8a4a',out:0x5d8a4a,line:'',hemi:[0xeaf6ff,0x5a7a40,.9],sun:[0xfff2c8,1],sunPos:[35,50,25],wall:0x9a9a8a,wallT:'stone',wallH:2.6,build:buildVillage},
- {name:'Frozen Harbor',desc:'Ships and crates in thick, icy fog.',count:9,sky:0xdfe9f0,zen:0xa8c0d0,fog:[10,56],ground:'snow',floor:'#c9d5dc',out:0x4a6478,line:'',hemi:[0xffffff,0x8fa3b0,.95],sun:[0xe6f2ff,.6],sunPos:[-30,40,30],cam:[-27,10,27],wall:0x9aa8b2,wallT:'concrete',wallH:3,build:buildHarbor},
- {name:'Neon Arena',desc:'A mirrored arena lit in pink and cyan.',count:10,sky:0x120a24,zen:0x03020a,fog:[22,90],ground:'neon',floor:'#15131f',out:0x07060f,line:'rgba(255,60,200,.7)',hemi:[0x8a7ad0,0x15101f,.55],sun:[0xb0a0ff,.3],sunPos:[20,60,-20],wall:0x14121f,wallT:'metal',wallH:7,stars:true,neon:true,build:buildArena},
- {name:'Castle Keep',desc:'Curtain walls, four gates and corner towers.',count:9,sky:0x9aa7b0,fog:[30,100],floor:'#6d7466',line:'rgba(40,50,40,.3)',hemi:[0xdfe6ea,0x4a4f48,.95],sun:[0xfff2d8,.75],wall:0x7c8186,zen:0x5f7f9c,ground:'dirt',out:0x596052,sunPos:[30,45,25],wallT:'stone',wallH:7,build:buildCastle},
+ {name:'Frozen Harbor',desc:'Ships and crates in thick, icy fog.',count:9,sky:0xdfe9f0,zen:0xa8c0d0,fog:[10,56],ground:'snow',floor:'#c9d5dc',out:0x4a6478,line:'',hemi:[0xffffff,0x8fa3b0,.95],sun:[0xe6f2ff,.6],sunPos:[-30,40,30],cam:[-27,10,27],wall:0x9aa8b2,wallT:'concrete',wallH:3,turrets:1,build:buildHarbor},
+ {name:'Neon Arena',desc:'A mirrored arena lit in pink and cyan.',count:10,sky:0x120a24,zen:0x03020a,fog:[22,90],ground:'neon',floor:'#15131f',out:0x07060f,line:'rgba(255,60,200,.7)',hemi:[0x8a7ad0,0x15101f,.55],sun:[0xb0a0ff,.3],sunPos:[20,60,-20],wall:0x14121f,wallT:'metal',wallH:7,stars:true,neon:true,pads:4,build:buildArena},
+ {name:'Castle Keep',desc:'Curtain walls, four gates and corner towers.',count:9,sky:0x9aa7b0,fog:[30,100],floor:'#6d7466',line:'rgba(40,50,40,.3)',hemi:[0xdfe6ea,0x4a4f48,.95],sun:[0xfff2d8,.75],wall:0x7c8186,zen:0x5f7f9c,ground:'dirt',out:0x596052,sunPos:[30,45,25],wallT:'stone',wallH:7,pads:2,turrets:2,build:buildCastle},
  {name:'Metro Station',desc:'Two trains, platforms and pillars underground.',count:9,sky:0x14161b,fog:[14,72],floor:'#56585a',line:'rgba(232,194,26,.35)',hemi:[0xa9b2c0,0x24262b,.65],sun:[0xcfd8ff,.25],wall:0x3a3d44,zen:0x06070a,ground:'concrete',out:0x14161b,sunPos:[10,60,10],wallT:'concrete',wallH:9.5,roof:true,camY:7,build:buildMetro},
- {name:'Jungle Temple',desc:'Trees, mossy ruins and a temple you can climb.',count:10,sky:0x9cc7a0,fog:[18,75],floor:'#4d6b3c',line:'rgba(20,50,20,.25)',hemi:[0xe6ffd8,0x3a5230,1],sun:[0xfff6c8,.85],wall:0x5f6f4c,zen:0x4f96b8,ground:'grass',out:0x3f5a32,sunPos:[35,50,-20],wallT:'stone',wallH:5,build:buildJungle},
- {name:'Moon Base',desc:'Habitat domes, a landing pad and craters under the Earth.',count:8,sky:0x0a0c12,zen:0x000000,fog:[40,150],ground:'sand',floor:'#73767d',out:0x6a6d74,line:'',hemi:[0xdfe6f2,0x3a3d44,.7],sun:[0xffffff,.75],sunPos:[40,35,20],wall:0x6a6d74,wallT:'stone',wallH:3,stars:true,build:buildMoon},
- {name:'Shipwreck Beach',desc:'A broken ship on the sand, palms, huts and a pier.',count:8,sky:0xbfe6f5,zen:0x2f8ad8,fog:[45,150],ground:'sand',floor:'#d9c08a',out:0x2f8ab0,line:'',hemi:[0xffffff,0xb89a60,.9],sun:[0xfff2c8,1],sunPos:[30,55,-15],wall:0xc9b07a,wallT:'stone',wallH:1.6,build:buildBeach},
- {name:'City Rooftop',desc:'Air units, water tanks and billboards high above the city at night.',count:9,sky:0x1a1c30,zen:0x05060e,fog:[30,120],ground:'concrete',floor:'#4a4f58',out:0x0a0c14,line:'rgba(232,194,26,.3)',hemi:[0xa9b2e0,0x2a2630,.7],sun:[0xc8d0ff,.45],sunPos:[-20,50,30],wall:0x5a5f68,wallT:'concrete',wallH:1.4,stars:true,build:buildRoof},
- {name:'Volcano Forge',desc:'Basalt columns and glowing lava under a red sky.',count:10,sky:0x5a1f14,zen:0x140808,fog:[22,95],ground:'dirt',floor:'#3a3330',out:0x2a2220,line:'',hemi:[0xffb48a,0x3a1a10,.9],sun:[0xff9a5a,.7],sunPos:[-30,30,-30],wall:0x2a2624,wallT:'stone',wallH:5,build:buildVolcano},
- {name:'Pine Lodge',desc:'Log cabins, a frozen pond and a snowy pine forest.',count:9,sky:0xdbe8f2,zen:0x7fa8d0,fog:[30,115],ground:'snow',floor:'#e3ebf0',out:0xdfe7ec,line:'',hemi:[0xffffff,0x9fb0c0,.95],sun:[0xfff0d8,.8],sunPos:[-35,35,25],wall:0x6b4a2e,wallT:'planks',wallH:2.4,build:buildPines}
+ {name:'Jungle Temple',desc:'Trees, mossy ruins and a temple you can climb.',count:10,sky:0x9cc7a0,fog:[18,75],floor:'#4d6b3c',line:'rgba(20,50,20,.25)',hemi:[0xe6ffd8,0x3a5230,1],sun:[0xfff6c8,.85],wall:0x5f6f4c,zen:0x4f96b8,ground:'grass',out:0x3f5a32,sunPos:[35,50,-20],wallT:'stone',wallH:5,zip:[0,-10,2,24,7],build:buildJungle},
+ {name:'Moon Base',desc:'Habitat domes, a landing pad and craters under the Earth.',count:8,sky:0x0a0c12,zen:0x000000,fog:[40,150],ground:'sand',floor:'#73767d',out:0x6a6d74,line:'',hemi:[0xdfe6f2,0x3a3d44,.7],sun:[0xffffff,.75],sunPos:[40,35,20],wall:0x6a6d74,wallT:'stone',wallH:3,stars:true,grav:.5,pads:3,turrets:1,build:buildMoon},
+ {name:'Shipwreck Beach',desc:'A broken ship on the sand, palms, huts and a pier.',count:8,sky:0xbfe6f5,zen:0x2f8ad8,fog:[45,150],ground:'sand',floor:'#d9c08a',out:0x2f8ab0,line:'',hemi:[0xffffff,0xb89a60,.9],sun:[0xfff2c8,1],sunPos:[30,55,-15],wall:0xc9b07a,wallT:'stone',wallH:1.6,turrets:1,build:buildBeach},
+ {name:'City Rooftop',desc:'Air units, water tanks and billboards high above the city at night.',count:9,sky:0x1a1c30,zen:0x05060e,fog:[30,120],ground:'concrete',floor:'#4a4f58',out:0x0a0c14,line:'rgba(232,194,26,.3)',hemi:[0xa9b2e0,0x2a2630,.7],sun:[0xc8d0ff,.45],sunPos:[-20,50,30],wall:0x5a5f68,wallT:'concrete',wallH:1.4,stars:true,pads:3,zip:[-24,-10,24,10,6.5],build:buildRoof},
+ {name:'Volcano Forge',desc:'Basalt columns and glowing lava under a red sky.',count:10,sky:0x5a1f14,zen:0x140808,fog:[22,95],ground:'dirt',floor:'#3a3330',out:0x2a2220,line:'',hemi:[0xffb48a,0x3a1a10,.9],sun:[0xff9a5a,.7],sunPos:[-30,30,-30],wall:0x2a2624,wallT:'stone',wallH:5,turrets:1,build:buildVolcano},
+ {name:'Pine Lodge',desc:'Log cabins, a frozen pond and a snowy pine forest.',count:9,sky:0xdbe8f2,zen:0x7fa8d0,fog:[30,115],ground:'snow',floor:'#e3ebf0',out:0xdfe7ec,line:'',hemi:[0xffffff,0x9fb0c0,.95],sun:[0xfff0d8,.8],sunPos:[-35,35,25],wall:0x6b4a2e,wallT:'planks',wallH:2.4,zip:[22,-22,-12,12,7.5],build:buildPines}
 ];
 let mapIndex=0;
 function loadMap(i){
   mapIndex=i;const M=MAPS[i];
   for(const o of mapObjs){scene.remove(o);o.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material)c.material.dispose();});}
-  mapObjs.length=0;solids.length=0;boxes.length=0;clearDecals();
+  mapObjs.length=0;solids.length=0;boxes.length=0;zones.length=0;clearDecals();
   scene.background=new THREE.Color(M.sky);scene.fog=new THREE.Fog(M.sky,M.fog[0],M.fog[1]);
   hemi.color.setHex(M.hemi[0]);hemi.groundColor.setHex(M.hemi[1]);hemi.intensity=M.hemi[2];
   sun.color.setHex(M.sun[0]);sun.intensity=M.sun[1];paintSky(M);
@@ -745,6 +749,7 @@ function buildNav(){
   for(let j=0;j<NAV;j++)for(let i=0;i<NAV;i++){
     const x=i-HALF+.5,z=j-HALF+.5;let b=0;
     for(const o of boxes){if(x>o.x0-pad&&x<o.x1+pad&&z>o.z0-pad&&z<o.z1+pad){b=1;break;}}
+    if(!b)for(const o of zones)if(o.kind==='lava'&&x>o.x0-.3&&x<o.x1+.3&&z>o.z0-.3&&z<o.z1+.3){b=1;break;}   // bots walk round lava
     navBlocked[j*NAV+i]=b;
   }
 }
@@ -821,6 +826,7 @@ function freeSpot(minDist){
     const x=(Math.random()*2-1)*(HALF-3), z=(Math.random()*2-1)*(HALF-3);
     if(Math.hypot(x-player.pos.x,z-player.pos.z)<minDist)continue;
     let inside=false;for(const b of boxes){if(x>b.x0-1&&x<b.x1+1&&z>b.z0-1&&z<b.z1+1){inside=true;break;}}
+    if(!inside)for(const o of zones)if(o.kind==='lava'&&x>o.x0-1&&x<o.x1+1&&z>o.z0-1&&z<o.z1+1){inside=true;break;}
     if(!inside)return {x,z};
   }
   return {x:0,z:0};

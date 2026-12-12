@@ -39,13 +39,13 @@ function botNade(e,t){
   const ring=new THREE.Mesh(WARN_G,mat(.9)), disc=new THREE.Mesh(WARN_D,mat(.14));
   ring.rotation.x=disc.rotation.x=-Math.PI/2;w.add(ring,disc);scene.add(w);
   warns.push({r,w});
-  e.nadeCd=time+(12+Math.random()*8)*DIFF.pause;botNadeT=time+4;
+  e.nadeCd=time+(12+Math.random()*8)*DIFF.pause;botNadeT=time+4;say(e,'nade');
   if(Math.hypot(p.x-player.pos.x,p.z-player.pos.z)<30)hiss('bandpass',900,3600,.14,.1,0,panBus(p));
 }
 function botNades(){
-  if(time<botNadeT||(typeof net!=='undefined'&&net.on)||mode==='range')return;
+  if(time<botNadeT||(typeof net!=='undefined'&&net.on)||mode==='range'||mode==='zom')return;
   for(const e of enemies){
-    if(!e.alive||e.remote||e.boss||!e.tgt||time<e.nadeCd||e.flee||!isAliveT(e.tgt))continue;
+    if(!e.alive||e.remote||e.boss||e.turret||!e.tgt||time<e.nadeCd||e.flee||!isAliveT(e.tgt))continue;
     const q=posOf(e.tgt), d=Math.hypot(q.x-e.g.position.x,q.z-e.g.position.z);
     // thrown at someone sitting behind cover, or now and then at someone in the open
     if(d<8||d>24||(e.seen>0&&Math.random()>.35)){e.nadeCd=time+2+Math.random()*2;continue;}
@@ -310,9 +310,10 @@ function rainFrame(dt){
 }
 
 /* ---------- once a frame ---------- */
-function extrasReset(){clearWarns();ctfReset();rangeReset();killer=null;botNadeT=time+5;for(const e of enemies)e.nadeCd=time+5+Math.random()*12;}
+function extrasReset(){if(typeof moreReset==='function')moreReset();clearWarns();ctfReset();rangeReset();killer=null;botNadeT=time+5;for(const e of enemies)e.nadeCd=time+5+Math.random()*12;}
 function extrasFrame(dt){
   rainFrame(dt);killCamLabel();
+  if(typeof moreFrame==='function')moreFrame(dt);
   if(state!=='play'&&state!=='dead')return;
   botSteps();botNades();updateWarns();botPacks();
 }
@@ -355,7 +356,7 @@ function botMoves(e,dt,ux,uz,moving,sees,dist,hold,P,D){   // returns a speed mu
   // jump: hop about in a gunfight to be harder to hit
   if(onGround&&e.jumpCd<=0&&e.slideT<=0&&sees&&moving&&!e.boss&&e.type!=='heavy'&&Math.random()<dt*.45*D.dodge){e.vy=7.2;e.jumpCd=1.5+Math.random()*2.5;}
   if(!onGround||e.vy>0){
-    e.vy-=20*dt;p.y+=e.vy*dt;
+    e.vy-=20*(MAPS[mapIndex].grav||1)*dt;p.y+=e.vy*dt;
     if(p.y<=0){p.y=0;e.vy=0;}
   }
   // crouch: steady bots get low while they hold an angle

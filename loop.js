@@ -10,6 +10,7 @@ function moveDir(){
   return [(-sy*f+cy*r)*n,(-cy*f-sy*r)*n];
 }
 function jump(){
+  if(leaveRide())return;
   if(player.onGround){player.vy=7;player.jumps=1;player.slideT=0;player.onGround=false;sfx.jump();}
   else if(player.jumps<2){player.vy=6.5;player.jumps=2;sfx.jump();tone('sine',500,900,.1,.05);}
 }
@@ -27,7 +28,11 @@ function dash(){
   player.vx+=d[0]*10;player.vz+=d[1]*10;sfx.dash();   // a shove you then carry and slowly lose
 }
 let mantleCd=0;
-function updatePlayer(dt){
+function updatePlayer(dt){   // zip line, mounted gun or your own legs; then the weapon
+  if(player.zip)zipRide(dt);else if(player.mounted)mountTick(dt);else movePlayer(dt);
+  weaponTick(dt);
+}
+function movePlayer(dt){
   const turn=(keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0);player.yaw+=turn*2.4*dt;
   const look=(keys.ArrowUp?1:0)-(keys.ArrowDown?1:0);player.pitch+=look*1.6*dt;
   player.pitch=Math.max(-1.45,Math.min(1.45,player.pitch));
@@ -48,7 +53,7 @@ function updatePlayer(dt){
     let sp=0,tx=0,tz=0;
     if(d){
       const run=(keys.ShiftLeft||keys.ShiftRight)&&!zooming&&!player.crouch;
-      sp=(player.crouch?3.2:run?9.5:6.5)*(player.knife?1.12:GUNS[player.level].mob)*(perk==='run'?1.08:1)*(player.lean?1-Math.abs(player.lean)*.3:1);
+      sp=(player.crouch?3.2:run?9.5:6.5)*(player.knife?1.12:GUNS[player.level].mob)*(perk==='run'?1.08:1)*(player.lean?1-Math.abs(player.lean)*.3:1)*(player.wet?.6:1);
       tx=d[0]*sp;tz=d[1]*sp;player.sprinting=run;
     }
     // head for the speed you are asking for, at a limited rate
@@ -68,7 +73,8 @@ function updatePlayer(dt){
   player.pos.x+=mx*dt;player.pos.z+=mz*dt;
   // land first, using the height before this step, so a fast fall onto a crate top is not treated as a hit from the side
   const y0=player.pos.y;
-  player.vy-=20*dt;player.pos.y+=player.vy*dt;
+  player.vy-=20*(MAPS[mapIndex].grav||1)*dt;player.pos.y+=player.vy*dt;
+  player.pos.x=Math.max(-HALF+.6,Math.min(HALF-.6,player.pos.x));player.pos.z=Math.max(-HALF+.6,Math.min(HALF-.6,player.pos.z));   // nobody leaves the arena
   const gy=groundAt(player.pos.x,player.pos.z,y0);
   if(player.pos.y<=gy){
     if(player.vy<-5){sfx.land();if(!reduced)camDip=Math.min(.3,-player.vy*.018);}
@@ -84,6 +90,8 @@ function updatePlayer(dt){
   player.lean+=(leanT-player.lean)*Math.min(1,dt*10);if(Math.abs(player.lean)<.005)player.lean=0;
   const eyeT=player.slideT>0?.85:player.crouch?1.05:1.65;
   player.eyeH+=(eyeT-player.eyeH)*Math.min(1,dt*14);
+}
+function weaponTick(dt){
   const g=GUNS[player.level];
   if(player.cool>0)player.cool-=dt;
   if(player.reloading>0){player.reloading-=dt;if(player.reloading<=0){finishReload(g);player.reloading=0;hud();}}
@@ -111,7 +119,7 @@ function updateEnemies(dt){
       else if(e.active&&time>=e.respawn&&state!=='won'&&canRespawn(e))spawnEnemy(e);
       continue;
     }
-    const T=e.T, P=e.P, p=e.g.position, D=hostile(player,e)?DIFF:DIFFS[1];
+    const T=e.T, P=mode==='zom'?ZPAT:e.P, p=e.g.position, D=hostile(player,e)?DIFF:DIFFS[1];
     if(e.flashT>0){e.flashT-=dt;const c=e.flashT>0?0x777777:0;for(const m of e.mats)m.emissive.setHex(c);}
     // choose who to fight: the nearest opponent, with a strong preference for one in view
     e.pickT-=dt;
@@ -122,6 +130,7 @@ function updateEnemies(dt){
     const dx=tp.x-p.x, dz=tp.z-p.z, dist=Math.hypot(dx,dz)||1, nx=dx/dist, nz=dz/dist;
     const sees=canSee(e,t);
     if(sees&&e.seen<=0){   // just spotted them: call it out to team-mates close by
+      if(isP&&Math.random()<.5)say(e,'spot');
       for(const o of enemies){if(o===e||!o.alive||o.remote||o.team!==e.team||o.seen>0)continue;if(Math.hypot(o.g.position.x-p.x,o.g.position.z-p.z)<20){o.tgt=t;o.pickT=1.5;}}
     }
     if(!sees&&e.seen>0&&P===PATTERNS.ambusher)e.waitT=4;   // lost them: an ambusher sits tight for a while
@@ -130,7 +139,7 @@ function updateEnemies(dt){
     if(P===PATTERNS.flanker&&e.flankT<=0&&e.flankCd<=0&&dist>10&&!e.flee)planFlank(e,tp);
     // badly hurt bots break line of sight, recover, then come back
     if(e.fleeCd>0)e.fleeCd-=dt;
-    if(!e.flee&&T.flees&&e.hp<e.maxHp*.4&&e.fleeCd<=0){e.flee=true;e.fleeT=0;e.wantDash=true;}
+    if(!e.flee&&T.flees&&mode!=='zom'&&e.hp<e.maxHp*.4&&e.fleeCd<=0){e.flee=true;e.fleeT=0;e.wantDash=true;say(e,'hit');}
     if(e.flee){
       e.fleeT+=dt;if(!sees)e.hp=Math.min(e.maxHp,e.hp+e.maxHp*.15*dt);
       if(e.hp>=e.maxHp*.75||e.fleeT>7){e.flee=false;e.fleeCd=8;}
@@ -167,6 +176,7 @@ function updateEnemies(dt){
       else if(sq===1&&sees&&dist>P.near+1){mx+=nx*1.1;mz+=nz*1.1;}                                           // pushing
       else if(sq===2&&!sees&&bud.field&&mode!=='koth'&&Math.hypot(bud.g.position.x-p.x,bud.g.position.z-p.z)>9){d=navDir(p,false,bud.field);if(d){mx=d[0];mz=d[1];}}   // stay with your partner
     }
+    if(e.turret){mx=0;mz=0;}   // manning a mounted gun
     const want=Math.hypot(mx,mz), ml=want||1, ox=p.x, oz=p.z;
     // the moves a player has: dash, slide, jump and crouch
     const mv=botMoves(e,dt,mx/ml,mz/ml,want>.01,sees,dist,hold,P,D);
@@ -182,18 +192,19 @@ function updateEnemies(dt){
     {let da=Math.atan2(dx,dz)-e.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));e.g.rotation.y+=da*Math.min(1,dt*10);}   // turn, don't snap
     // short bursts; aim tightens the longer they keep the target in view
     e.fire-=dt;
-    if(sees&&e.seen>D.react*P.react&&e.fire<=0&&e.rel<=0&&e.hideT<=0){
+    if(mode==='zom'){if(zomBite(e,t,isP,dist,D))return;}
+    else if(sees&&e.seen>D.react*P.react&&e.fire<=0&&e.rel<=0&&e.hideT<=0){
       e.burstLeft--;e.mag--;
       if(e.burstLeft>0)e.fire=.12;
       else{
         e.burstLeft=botBurst(e);e.fire=(T.rate[0]+Math.random()*T.rate[1])*D.pause*P.pause;
         if(P===PATTERNS.skirmisher&&dist>5)e.hideT=.7+Math.random()*.4;   // burst done: duck away
       }
-      if(e.mag<=0){e.mag=botMag(e);e.rel=1.3;e.burstLeft=botBurst(e);}      // empty: reload out of sight
+      if(e.mag<=0&&!e.turret){e.mag=botMag(e);e.rel=1.3;e.burstLeft=botBurst(e);say(e,'reload');}      // empty: reload out of sight
       const motion=isP?(evade?.45:moving?.75:1)*(player.crouch?.85:1):.8;
       const lean=isP&&player.lean?.85:1;
       const snipe=P===PATTERNS.sniper;
-      const chance=Math.min(.92,Math.max(.08,snipe?.5:Math.min(.55,.62-dist*.013))*(.6+Math.min(e.seen,2)*.25)*motion*lean*T.acc*P.acc*D.acc*(time<e.blind?.15:1)*(sq===2?1.15:1)*(p.y>.05||e.dashT>0?.6:e.cr<.9&&e.slideT<=0?1.1:1));
+      const chance=Math.min(.92,Math.max(.08,snipe?.5:Math.min(.55,.62-dist*.013))*(.6+Math.min(e.seen,2)*.25)*motion*lean*T.acc*P.acc*D.acc*(isP?adaptK:1)*(time<e.blind?.15:1)*(sq===2?1.15:1)*(p.y>.05||e.dashT>0?.6:e.cr<.9&&e.slideT<=0?1.1:1));
       const hit=Math.random()<chance;
       tmpA.set(p.x+nx*1.2*e.s,p.y+1.22*e.s*e.cr,p.z+nz*1.2*e.s);
       aimPoint(t,tmpB);tmpB.y-=.3;
@@ -202,7 +213,7 @@ function updateEnemies(dt){
       const pd=Math.hypot(player.pos.x-p.x,player.pos.z-p.z);
       if(pd<38)bang(1.1,Math.max(.012,.12-pd*.003),.08,panBus(p));
       if(hit){
-        const dmg=(T.dmg[0]+Math.random()*T.dmg[1])*P.dmg*(isP?D.dmg:1)*(e.boss?1.4:1);
+        const dmg=(T.dmg[0]+Math.random()*T.dmg[1])*P.dmg*(isP?D.dmg*adaptK:1)*(e.boss?1.4:1)*(e.turret?1.5:1);
         if(isP)hurtPlayer(dmg,e);else botHit(t,dmg*1.8,e);
         if(state==='won')return;
       }
@@ -285,8 +296,8 @@ function frame(now){
   if(state==='menu'){   // menus: a slow fly-around of the chosen map
     if(!reduced)menuA+=dt*.1;
     const cy=MAPS[mapIndex].camY||13;camera.position.set(Math.sin(menuA)*25,cy,Math.cos(menuA)*25);camera.lookAt(0,cy>10?1.5:2.5,0);
-  }else if(killCam()){}
-  else if(tpView)tpCamera(dt);
+  }else if(finaleCam(dt)||poseCam(dt)||killCam()){}
+  else if(tpView||emoteT>0)tpCamera(dt);
   else{
     camera.position.set(player.pos.x+Math.cos(player.yaw)*lean*.45,player.pos.y+(state==='dead'?.5:player.eyeH)+bobY-camDip,player.pos.z-Math.sin(player.yaw)*lean*.45);
     camera.rotation.set(player.pitch+player.recoil,player.yaw+player.recoilYaw,state==='dead'?.5:-lean*.13+(sliding&&!reduced?.06:0)+strafeRoll);
@@ -296,7 +307,7 @@ function frame(now){
   lastYaw=player.yaw;lastPitch=player.pitch;swayX+=(swT-swayX)*Math.min(1,dt*9);swayY+=(spT-swayY)*Math.min(1,dt*9);
   $('cross').style.transform='translate(-50%,-50%) scale('+(1+player.bloom*.9+(player.sprinting?.5:0)+(player.onGround?0:.4)).toFixed(2)+')';
   $('dashfill').style.width=(1-Math.max(0,player.dashCd)/2.5)*100+'%';
-  const fovT=(zooming&&!player.knife&&state==='play'?(tpView?Math.max(g.zoom,40):g.zoom):75)+(reduced||state!=='play'?0:Math.max(0,Math.min(11,(Math.hypot(player.vx,player.vz)-9.6)*1.7)));
+  const fovT=(zooming&&!player.knife&&state==='play'?(tpView?Math.max(g.zoom,40):g.zoom):opt.fov)+(reduced||state!=='play'?0:Math.max(0,Math.min(11,(Math.hypot(player.vx,player.vz)-9.6)*1.7)));
   if(Math.abs(camera.fov-fovT)>.1){camera.fov+=(fovT-camera.fov)*Math.min(1,dt*14);camera.updateProjectionMatrix();}
   // gun pose
   vmKick=Math.max(0,vmKick-dt*6);vmSwap=Math.max(0,vmSwap-dt*4);vmSwing=Math.max(0,vmSwing-dt*4.5);
@@ -309,7 +320,7 @@ function frame(now){
   vm.rotation.set(vmKick*.18+RP.rx-vmSwap*.8-swayY*1.2,swayX*1.6,RP.rz-swayX*1.2);
   vm.position.x+=swayX;vm.position.y-=swayY+(player.sprinting&&!zooming?.05:0);if(player.sprinting&&!zooming)vm.rotation.y+=.25;
   if(player.knife){vm.rotation.x+=-.15-vmSwing*.7;vm.rotation.y+=.5-vmSwing*1.7;vm.rotation.z+=.35;vm.position.x-=vmSwing*.24;}
-  vm.visible=!tpView&&state!=='dead'&&state!=='menu'&&(player.knife||!(zooming&&g.zoom<30));
+  vm.visible=!tpView&&emoteT<=0&&state!=='won'&&state!=='dead'&&state!=='menu'&&(player.knife||!(zooming&&g.zoom<30));
   $('cross').style.opacity=state==='play'?1:0;
   viewFrame(dt);
   if(touchUI)touchFrame();

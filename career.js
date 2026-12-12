@@ -2,7 +2,7 @@
 /* Career: lifetime stats, unlocks (gun skins and outfit colours) and the daily challenge.
    Everything is kept in this browser's storage. */
 
-const career={kills:0,deaths:0,heads:0,shots:0,hits:0,matches:0,wins:0,secs:0,wave:0,range:0,caps:0,stars:0,outfit:0,guns:{},modes:{},daily:{d:'',p:0,done:false}};
+const career={kills:0,deaths:0,heads:0,shots:0,hits:0,matches:0,wins:0,secs:0,wave:0,range:0,caps:0,stars:0,outfit:0,knife:0,rating:1000,guns:{},modes:{},maps:{},ach:{},daily:{d:'',p:0,done:false}};
 try{
   const c=JSON.parse(localStorage.getItem('gf-career')||'null');
   if(c&&typeof c==='object')for(const k in career){
@@ -58,9 +58,9 @@ function careerEvent(ev){
   if(typeof net!=='undefined'&&net.on&&!ev.match&&!ev.kill&&!ev.death)return;
   if(ev.kill){
     const g=GUNS[player.level];ev.knife=!!player.knife;ev.cls=ev.knife?'':g.cls;
-    career.kills++;if(ev.head)career.heads++;
+    career.kills++;if(ev.head)career.heads++;if(ev.knife)career.knife++;
     if(!ev.knife){
-      const was=tierOf(career.guns[g.name]||0);career.guns[g.name]=(career.guns[g.name]||0)+1;
+      const was=tierOf(career.guns[g.name]||0);career.guns[g.name]=(career.guns[g.name]||0)+1;attachCheck(g);
       const now=tierOf(career.guns[g.name]);
       if(now&&now!==was){note(now.name+' '+g.name+' unlocked');if(!player.knife)buildGun(g);}
     }
@@ -74,12 +74,14 @@ function careerEvent(ev){
     const m=career.modes[mode]||(career.modes[mode]={p:0,w:0});m.p++;if(ev.won)m.w++;
     if(mode==='surv')career.wave=Math.max(career.wave,wave.n);
     if(mode==='range')career.range=Math.max(career.range,range.score);
+    career.maps[mapIndex]=1;rankMatch(ev);
   }
   const D=dailyDef(), d=dailyNow();
   if(!d.done){
     if(D.add)d.p+=D.add(ev);else d.p=Math.max(d.p,D.max(ev));
     if(d.p>=D.n){d.done=true;career.stars++;note('Daily challenge done');}
   }
+  achCheck(ev);
   saveCareer();
 }
 
@@ -89,6 +91,7 @@ function careerUI(){
   const row=(k,v)=>{const w=document.createElement('div'),a=document.createElement('dt');a.textContent=k;const b=document.createElement('dd');b.textContent=v;w.append(a,b);dl.appendChild(w);};
   const hrs=career.secs/3600, fav=Object.keys(career.guns).sort((a,b)=>career.guns[b]-career.guns[a])[0];
   const favMode=Object.keys(career.modes).sort((a,b)=>career.modes[b].p-career.modes[a].p)[0], fm=MODES.find(m=>m.id===favMode);
+  row('Rank',rankName(career.rating)+' · '+Math.round(career.rating));
   row('Kills',career.kills);row('Deaths',career.deaths);
   row('Kills per death',career.deaths?(career.kills/career.deaths).toFixed(2):career.kills?career.kills.toFixed(2):'None yet');
   row('Headshot kills',career.heads);
@@ -99,6 +102,7 @@ function careerUI(){
   row('Favourite mode',fm?fm.name+' ('+career.modes[favMode].p+' played)':'None yet');
   row('Best Survival wave',career.wave||'None yet');row('Best range score',career.range||'None yet');
   row('Flags captured',career.caps);row('Daily challenges done',career.stars);
+  achUI();
   const out=$('outfits');out.textContent='';
   OUTFITS.forEach((o,i)=>{
     const b=document.createElement('button');b.type='button';b.className='dif';const open=career.kills>=o.n;
@@ -113,7 +117,7 @@ function careerUI(){
   for(const g of used){
     const n=career.guns[g.name], t=tierOf(n), next=TIERS.find(x=>n<x.n);
     const li=document.createElement('li'), a=document.createElement('b'), s=document.createElement('span');
-    a.textContent=g.name;s.textContent=n+(n===1?' kill':' kills')+' · '+(t?t.name:'No skin yet')+(next?' · '+(next.n-n)+' to '+next.name.toLowerCase():'');
+    a.textContent=g.name;s.textContent=n+(n===1?' kill':' kills')+' · '+(t?t.name:'No skin yet')+(attachNames(g)?' · '+attachNames(g):'')+(next?' · '+(next.n-n)+' to '+next.name.toLowerCase():'');
     if(t)li.style.setProperty('--skin','#'+t.col.toString(16).padStart(6,'0'));
     li.append(a,s);ul.appendChild(li);
   }

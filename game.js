@@ -159,7 +159,7 @@ function openGun(from){
 function gunBack(){if(gunFlow==='solo')openMap();else gunDone();}
 function gunDone(){
   if(gunFlow==='solo')startSolo();
-  else if(gunFlow==='pause'){if(loadout!==slots[0].gun||loadout2!==slots[1].gun)setLoadout();showPause();}
+  else if(gunFlow==='pause'){if(mode!=='race'&&!player.mounted&&(loadout!==slots[0].gun||loadout2!==slots[1].gun))setLoadout();showPause();}
   else netLobby();
 }
 function openMap(){
@@ -183,7 +183,7 @@ function lockMouse(){
 function unlockMouse(){if(document.pointerLockElement)document.exitPointerLock();}
 function startMatch(){
   player.kills=0;player.deaths=0;player.pitch=0;player.lastHurt=-99;
-  placeEnemies();setLoadout();
+  placeEnemies();setLoadout();if(mode==='race')raceStart();
   if(mode==='elim'||mode==='ctf'){respawn(sideSpot(0));player.yaw=-Math.PI/2;}else respawn();
   startTime=time;
   feed('Fight. <span>'+MAPS[mapIndex].name+'</span>');
@@ -194,7 +194,7 @@ function startSolo(){
 function toHome(msg){
   state='menu';clearInput();unlockMouse();
   player.pos.set(0,0,0);placeEnemies();hud();
-  $('homemsg').textContent=msg||'';dailyUI();show('home');
+  $('homemsg').textContent=msg||'';dailyUI();rankUI();show('home');
 }
 function quit(){if(net.on)netLeave();toHome();}
 function pause(){
@@ -227,24 +227,25 @@ function finish(by){
     text=range.hits+(range.hits===1?' target hit. ':' targets hit. ')+(won?'That is your best score so far.':'Your best is '+range.best+'.');
   }
   else if(mode==='elim'){won=blue;text=(blue?'Blue':'Red')+' team wins '+hi+' rounds to '+lo+'.';}
-  else if(mode==='surv'){
-    let best=0;try{best=+localStorage.getItem('gf-wave')||0;}catch(e){}
-    won=wave.n>best;if(won)try{localStorage.setItem('gf-wave',wave.n);}catch(e){}
+  else if(isSurv()){
+    const key=mode==='zom'?'gf-zwave':'gf-wave';let best=0;try{best=+localStorage.getItem(key)||0;}catch(e){}
+    won=wave.n>best;if(won)try{localStorage.setItem(key,wave.n);}catch(e){}
     title='You fell on wave '+wave.n;
     text=player.kills+(player.kills===1?' kill. ':' kills. ')+(won?'That is your best run so far.':'Your best is wave '+best+'.');
   }
   else if(mode==='team')text=(net.on?(teamScore[0]>=teamScore[1]?'Your':'The other'):(teamScore[0]>=teamScore[1]?'Blue':'Red'))+' team wins '+Math.max(teamScore[0],teamScore[1])+' to '+Math.min(teamScore[0],teamScore[1])+'.';
+  else if(mode==='race')text=by===player?'You got a kill with all '+RACE.length+' guns.':'The bots took you down '+GUN_LIVES+' times. You reached gun '+(raceStep+1)+' of '+RACE.length+'.';
   else if(mode==='gun')text=by===player?'You reached '+GUN_GOAL+' kills.':net.on?who+' reached '+GUN_GOAL+' kills first.':'The bots took you down '+GUN_LIVES+' times. You got '+player.kills+(player.kills===1?' kill.':' kills.');
   else text=(by===player?'You':who)+' reached '+FFA_GOAL+' kills first.';
   const secs=Math.round(time-startTime);
   text+=' Time: '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')+'.';
   if(net.on&&!net.host)text+=' Waiting for the host to start the next match.';
   careerEvent({match:1,won:won,secs:secs});
-  $('etitle').textContent=title||(won?'You win':'You lose');$('etext').textContent=text+(net.on?'':statsLine());
+  $('etitle').textContent=title||(won?'You win':'You lose');$('etext').textContent=text+(net.on?'':statsLine()+rankLine);
   $('ehead').textContent=boardTitle();drawBoard($('etable'));
   $('btn-again').hidden=net.on&&!net.host;$('btn-again').textContent=net.on?'Back to the room':'Play again';
   $('btn-change').hidden=net.on;$('btn-end-menu').textContent=net.on?'Leave room':'Main menu';
-  show('end');unlockMouse();
+  endShow();
 }
 
 /* ---------- multiplayer screens ---------- */
@@ -252,7 +253,7 @@ let lobbySig='';
 function lobbyUI(){
   if(!net.on)return;
   const ids=Object.keys(net.players);
-  const sig=[loadout,loadout2,net.code,mode,mapIndex,net.host,net.phase,ids.map(id=>id+net.players[id].n).join()].join('|');
+  const sig=[loadout,loadout2,net.code,mode,mapIndex,net.host,net.phase,(net.opts||[]).join(),ids.map(id=>id+net.players[id].n+net.players[id].v).join()].join('|');
   if(sig===lobbySig)return;lobbySig=sig;
   $('lcode').textContent=net.code;
   $('lcount').textContent='Players · '+ids.length+' of '+NET_MAX;
@@ -263,6 +264,7 @@ function lobbyUI(){
     if(tag){const sm=document.createElement('small');sm.textContent=tag;li.appendChild(sm);}
     ul.appendChild(li);
   }
+  voteUI();
   $('lgun').textContent=GUNS[loadout].name+' + '+GUNS[loadout2].name;
   $('lmode').textContent=MODES.find(M=>M.id===mode).name;$('lmap').textContent=MAPS[mapIndex].name;
   $('btn-lmode').hidden=$('btn-lmap').hidden=$('btn-start').hidden=!net.host;
@@ -284,7 +286,7 @@ function playerName(){
   return n;
 }
 function mpBusy(on,msg){$('btn-host').disabled=$('btn-join').disabled=on;$('mpmsg').textContent=msg||'';}
-net.onReady=()=>{mpBusy(false);playFlow=net.host?'host':'join';if(net.host&&soloOnly(mode))mode='gun';placeEnemies();netLobby();};
+net.onReady=()=>{mpBusy(false);playFlow=net.host?'host':'join';if(net.host)voteOpts();if(net.host&&soloOnly(mode))mode='gun';placeEnemies();netLobby();};
 net.onFail=msg=>{mpBusy(false,msg);};
 net.onLost=msg=>{toHome(msg);};
 try{$('pname').value=cleanName(localStorage.getItem('gf-name'));}catch(e){}
@@ -297,6 +299,9 @@ on('btn-how',()=>show('how'));
 on('btn-how-back',()=>show('home'));
 on('btn-career',()=>{careerUI();show('career');});
 on('btn-career-back',()=>toHome());
+on('btn-settings',()=>openSettings('home'));
+on('btn-psettings',()=>openSettings('pause'));
+on('btn-settings-back',()=>closeSettings());
 on('btn-mode-back',()=>{if(playFlow==='solo')toHome();else netLobby();});
 on('btn-mode-next',()=>{if(playFlow==='solo')openMap();else netLobby();});
 on('btn-map-back',()=>{if(playFlow==='solo')openMode();else netLobby();});
@@ -356,29 +361,36 @@ document.addEventListener('wheel',e=>{if(state==='play'&&e.deltaY)nextSlot();},{
 const GAME_KEYS=['Tab','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 document.addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT')return;
+  if(rebinding)return;
+  const code=keyOf(e.code);
   if(e.code==='KeyM'&&!e.repeat){toggleMusic();return;}
   if(e.code==='KeyN'&&!e.repeat){toggleSound();return;}
   if(state!=='play'&&state!=='dead')return;
-  if(touchUI&&/^Key[WASD]$/.test(e.code))setTouch(false);   // a keyboard turned up: back to mouse and keys
-  if(GAME_KEYS.includes(e.code))e.preventDefault();
-  keys[e.code]=true;
-  if(e.code==='Escape'){pause();return;}
-  if(e.code==='Tab'){if(!boardOn)showBoard(true);return;}
+  if(touchUI&&/^Key[WASD]$/.test(code))setTouch(false);   // a keyboard turned up: back to mouse and keys
+  if(GAME_KEYS.includes(code))e.preventDefault();
+  keys[code]=true;
+  if(code==='Escape'){pause();return;}
+  if(code==='Tab'){if(!boardOn)showBoard(true);return;}
   if(state!=='play'||e.repeat)return;
-  if(e.code==='Space')jump();
-  else if(e.code==='KeyC')startSlide();
-  else if(e.code==='KeyQ')dash();
-  else if(e.code==='KeyR')reload();
-  else if(e.code==='KeyV')setView(!tpView);
-  else if(e.code==='KeyG')throwNade();
-  else if(e.code==='Digit1')useSlot(0);
-  else if(e.code==='Digit2')useSlot(1);
-  else if(e.code==='Digit3')useSlot(2);
-  else if(e.code==='KeyB')throwNade('smoke');
-  else if(e.code==='KeyF')throwNade('flash');
+  if(code==='Space')jump();
+  else if(code==='KeyC')startSlide();
+  else if(code==='KeyQ')dash();
+  else if(code==='KeyR')reload();
+  else if(code==='KeyV')setView(!tpView);
+  else if(code==='KeyG')throwNade();
+  else if(code==='Digit1')useSlot(0);
+  else if(code==='Digit2')useSlot(1);
+  else if(code==='Digit3')useSlot(2);
+  else if(code==='KeyB')throwNade('smoke');
+  else if(code==='KeyF')throwNade('flash');
+  else if(code==='KeyE')useKey();
+  else if(code==='KeyT')emote();
+  else if(code==='KeyH')ping();
+  else if(code==='Enter')chatOpen();
 });
 document.addEventListener('keyup',e=>{
-  keys[e.code]=false;
-  if(e.code==='Tab')showBoard(false);
+  const code=keyOf(e.code);
+  keys[code]=false;
+  if(code==='Tab')showBoard(false);
 });
 window.addEventListener('blur',()=>{clearInput();showBoard(false);});

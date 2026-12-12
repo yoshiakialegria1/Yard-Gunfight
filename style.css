@@ -416,3 +416,36 @@ body.touch #chars{grid-template-columns:repeat(6,1fr)}
 #weatherrow{flex-wrap:nowrap}
 #weatherrow .picks{flex:1;display:flex;gap:8px;flex-wrap:nowrap}
 #weatherrow .dif{flex:1 1 0}
+
+/* prompts, call-outs, the Use button */
+#prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);padding:6px 16px;font:600 14px var(--body);color:var(--ink);background:rgba(12,17,20,.78);border:1px solid var(--line);border-left:3px solid var(--accent)}
+.dn.say{font:600 13px var(--body);color:#fff;background:rgba(12,17,20,.7);padding:2px 8px;border-radius:9px;text-shadow:none;animation:sayup 1.3s ease-out forwards}
+@keyframes sayup{0%{opacity:0;transform:translate(-50%,0)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-26px)}}
+#t-use{display:none}
+body.touch.canuse #t-use{display:block;right:150px;top:64px;border-color:var(--accent);color:var(--accent)}
+
+/* settings, crosshair options, achievements, finale, chat */
+#cross i{background:var(--cc,var(--ink))}
+#cross.x-dot i,#cross.x-circle i{display:none}
+#cross.x-dot::after{left:8px;top:8px;width:6px;height:6px;border-radius:50%;background:var(--cc,var(--ink))}
+#cross.x-circle{border:2px solid var(--cc,var(--ink));border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+#cross.x-circle::after{background:var(--cc,var(--ink));left:8px;top:8px}
+#scr-settings .setrow .lbl{width:110px}
+#scr-settings .setrow input[type=range]{flex:1}
+#scr-settings .setrow strong{flex:0 0 60px;text-align:right}
+#s-keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;margin:0 0 18px}
+.keyrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0}
+.keyrow span{color:var(--dim);font-size:14px}
+.keyrow .dif{flex:0 0 120px}
+#rankline{margin:14px 0 0 !important;font:700 13px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent) !important}
+#cach{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+#cach li{padding:8px 12px;background:#141b20;border:1px solid var(--line);display:flex;flex-direction:column;gap:2px;opacity:.5}
+#cach li.got{opacity:1;border-left:4px solid var(--accent)}
+#cach b{font:700 13px var(--display);letter-spacing:.05em;text-transform:uppercase}
+#cach span{color:var(--dim);font-size:13px}
+#finale{position:absolute;left:50%;top:14%;transform:translateX(-50%);padding:8px 26px;font:700 22px var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--accent);background:rgba(12,17,20,.8);border-top:2px solid var(--accent);border-bottom:2px solid var(--accent);z-index:6}
+#chatlog{position:absolute;left:16px;bottom:150px;display:flex;flex-direction:column;gap:3px;font:500 14px var(--body);color:var(--ink);max-width:40%;pointer-events:none;z-index:5}
+#chatlog div{background:rgba(12,17,20,.72);padding:3px 9px;border-left:3px solid var(--accent);overflow-wrap:anywhere}
+#chatlog b{color:var(--accent);font-weight:600}
+#chatin{position:absolute;left:16px;bottom:112px;width:min(360px,60%);padding:8px 10px;font:500 14px var(--body);background:rgba(12,17,20,.9);color:var(--ink);border:1px solid var(--accent);z-index:6}
+#lvotes .picks{flex:1}

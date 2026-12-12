@@ -139,7 +139,7 @@ function makeEnemy(i,ch){
   const arm=(x,rx,ry)=>{const p=new THREE.Group();p.position.set(x,1.42,0);p.rotation.set(rx,ry,0);g.add(p);
     add(p,S(.19),bare?skin:shirt,0,0,0,false);add(p,C(.16,.15,.26),bare?skin:shirt,0,-.16,0,false);
     add(p,C(.13,.17,.34),gloved?shirt:skin,0,-.44,0,false);add(p,S(.19),gloved?(K.head==='hood'?dark:vest):skin,0,-.7,0,false);return p;};
-  arm(.56,-1.2,.38);arm(-.56,-1.3,-.7);
+  const armR=arm(.56,-1.2,.38), armL=arm(-.56,-1.3,-.7);
   if(K.pack&&K.head!=='bubble'){add(g,S(.34),leather,0,1.2,-.42,false).scale.set(1.1,1,.8);add(g,B(.5,.1,.14),dark,0,1.44,-.4,null);}
   if(K.head==='knight'||K.head==='luchador'){add(g,B(.9,.7,.04),scarf,0,1.1,-.38,null).rotation.x=.12;}   // cape
   // oversized revolver
@@ -149,7 +149,7 @@ function makeEnemy(i,ch){
   add(gun,B(.08,.22,.1),leather,0,-.16,-.12,null).rotation.x=-.35;
   const mats=[vest,hair,scarf];   // team modes repaint the first and third; every one flashes when hit
   g.traverse(o=>{const m=o.material;if(m&&!mats.includes(m)&&m.emissiveIntensity===1&&!m.transparent)mats.push(m);});
-  const e={g,gun,parts,mats,type,T,ch,P:PATTERNS[PAT_ORDER[i%PAT_ORDER.length]],s:T.s,hp:T.hp,alive:false,active:false,dying:0,respawn:0,fire:1,seen:0,strafe:1,strafeT:0,stuck:0,side:1,flashT:0,legL,legR,walk:Math.random()*6};
+  const e={g,gun,parts,mats,type,T,ch,armR,armL,P:PATTERNS[PAT_ORDER[i%PAT_ORDER.length]],s:T.s,hp:T.hp,alive:false,active:false,dying:0,respawn:0,fire:1,seen:0,strafe:1,strafeT:0,stuck:0,side:1,flashT:0,legL,legR,walk:Math.random()*6};
   for(const m of parts)m.userData.e=e;
   return e;
 }
@@ -158,7 +158,7 @@ function reskin(e,ch){
   const n=makeEnemy(0,ch), was=e.g, inScene=!!was.parent;
   n.g.position.copy(was.position);n.g.rotation.copy(was.rotation);n.g.visible=was.visible;
   scene.remove(was);was.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.dispose)o.material.dispose();});
-  for(const k of ['g','gun','parts','mats','legL','legR','ch'])e[k]=n[k];
+  for(const k of ['g','gun','parts','mats','legL','legR','armR','armL','ch'])e[k]=n[k];
   for(const m of e.parts)m.userData.e=e;
   e.c0=undefined;e.tagCv=null;e.crown=null;
   if(inScene)scene.add(e.g);
@@ -179,16 +179,18 @@ function planFlank(e,tp){
 }
 function spawnEnemy(e){
   const s=mode==='elim'||mode==='ctf'?sideSpot(e.team):freeSpot(20);e.g.position.set(s.x,0,s.z);e.g.rotation.x=0;unBoss(e);e.carry=null;e.nadeCd=time+4+Math.random()*10;e.maxHp=e.T.hp*(hostile(player,e)?DIFF.hp:1);e.spdMul=1;e.lastShot=-9;
-  if(mode==='surv'){wave.spawned++;const k=wave.n-1;e.maxHp*=1+k*.1;e.spdMul=1+Math.min(.45,k*.04);if(wave.n%5===0&&!wave.boss){wave.boss=true;makeBoss(e);}}
+  if(isSurv()){wave.spawned++;const k=wave.n-1;e.maxHp*=1+k*.1;e.spdMul=1+Math.min(.45,k*.04);if(wave.n%5===0&&!wave.boss){wave.boss=true;makeBoss(e);}}
+  e.gun.visible=mode!=='zom';e.turret=null;if(mode==='zom'){e.maxHp*=.55;e.spdMul*=1.3;}
   e.hp=e.maxHp;e.alive=true;e.dying=0;e.seen=0;e.fire=1+Math.random();e.flee=false;e.fleeT=0;e.fleeCd=0;e.dodgeCd=0;e.burstLeft=botBurst(e);e.stuck=0;e.tgt=null;e.pickT=0;
   e.mag=botMag(e);e.rel=0;e.hideT=0;e.dashT=0;e.dashCd=1+Math.random()*2;e.vy=0;e.slideT=0;e.slideCd=2;e.jumpCd=1+Math.random()*2;e.cr=1;e.g.position.y=0;e.waitT=0;e.flankT=0;e.flankCd=Math.random()*3;
   for(const m of e.mats)m.emissive.setHex(0);
   scene.add(e.g);
 }
 function placeEnemies(){
-  const n=net.on||mode==='range'?0:MAPS[mapIndex].count, allies=isTeam()?Math.floor((n-1)/2):0;
+  const n=net.on||mode==='range'?0:mode==='zom'?10:MAPS[mapIndex].count, allies=isTeam()?Math.floor((n-1)/2):0;
   let given=0;teamScore[0]=teamScore[1]=0;resetMode();
   const cast=CHARS.map((K,k)=>k).sort(()=>Math.random()-.5);   // a fresh mix of characters each match
+  if(mode==='zom')cast.fill(10);                                // except in Zombies
   enemies.forEach((e,i)=>{
     if(e.remote)return;
     scene.remove(e.g);if(i<n&&e.ch!==cast[i%cast.length])reskin(e,cast[i%cast.length]);
@@ -207,7 +209,7 @@ function placeEnemies(){
       e.mats[0].color.setHex(e.c0);e.mats[2].color.setHex(e.c2);
     }
     e.tag.visible=isTeam()&&e.team===0;
-    if(e.active&&mode!=='surv')spawnEnemy(e);
+    if(e.active&&!isSurv())spawnEnemy(e);
   });
   if(isTeam())for(const tm of [0,1]){   // pair up the bots on each team
     const L=enemies.filter(e=>e.active&&!e.remote&&e.team===tm);
@@ -227,8 +229,11 @@ const MODES=[
   {id:'elim',name:'Elimination', desc:'Blue against red with one life each round. First team to win 4 rounds.',team:true,goal:4},
   {id:'ctf', name:'Capture the Flag',desc:'Blue against red. Take their flag and carry it back to your base. First team to 3.',team:true,goal:3},
   {id:'surv',name:'Survival',    desc:'One life against waves of bots that keep getting tougher. A boss turns up every fifth wave.'},
+  {id:'zom', name:'Zombies',     desc:'One life against waves of zombies. They cannot shoot, but they are fast and they bite.'},
+  {id:'race',name:'Gun Race',    desc:'Every kill hands you the next gun. Get a kill with all twelve before the bots take you down 10 times.'},
   {id:'range',name:'Target Range',desc:'No bots. Hit as many moving targets as you can in 60 seconds. A bullseye is worth 3.'}
 ];
+const isSurv=()=>mode==='surv'||mode==='zom', isHunt=()=>mode==='gun'||mode==='race';
 function modeDef(){return MODES.find(m=>m.id===mode);}
 function isTeam(){return !!modeDef().team;}
 const FFA_GOAL=15, TEAM_GOAL=25, GUN_GOAL=20, GUN_LIVES=10, NAMES=['Rusty','Dusty','Buck','Hank','Clem','Jeb','Mabel','Otis','Wade','Zeke'];
@@ -247,7 +252,7 @@ const hill={x:0,z:0,r:6,until:0,acc:0,owner:-2,mesh:null,mats:[],field:new Int16
 const round={n:1,over:0};
 const wave={n:1,spawned:0,killed:0,startAt:0};
 const HILL_COL=[0x4aa3ff,0xff5a4a,0xf2b42c,0xf3efe4];
-function waveQuota(){return 4+wave.n*2;}
+function waveQuota(){return mode==='zom'?6+wave.n*3:4+wave.n*2;}
 function sideSpot(team){
   let s=freeSpot(0);
   for(let i=0;i<60;i++){if(team?s.x>10:s.x<-10)break;s=freeSpot(0);}
@@ -277,10 +282,10 @@ function resetMode(){
 }
 function canRespawn(e){
   if(mode==='elim')return false;
-  if(mode!=='surv')return true;
+  if(!isSurv())return true;
   if(time<wave.startAt||wave.spawned>=waveQuota())return false;
   let a=0;for(const o of enemies)if(o.alive)a++;
-  return a<Math.min(MAPS[mapIndex].count,2+wave.n);
+  return a<(mode==='zom'?Math.min(10,3+wave.n):Math.min(MAPS[mapIndex].count,2+wave.n));
 }
 function nextRound(){
   round.over=0;round.n++;
@@ -317,7 +322,7 @@ function updateMode(dt){
       if(w)tone('sawtooth',294,147,.5,.08);else{blip(659,.1,.08);setTimeout(()=>blip(880,.15,.08),110);}
       hud();
     }
-  }else if(mode==='surv'){
+  }else if(isSurv()){
     if(wave.killed>=waveQuota()){
       wave.n++;wave.spawned=0;wave.killed=0;wave.startAt=time+4;wave.boss=false;
       player.hp=Math.min(100,player.hp+40);
@@ -330,7 +335,7 @@ function updateMode(dt){
 function teamOf(t){return t===player?0:t.team;}
 function hostile(a,b){return teamOf(a)!==teamOf(b);}
 function posOf(t){return t===player?player.pos:t.g.position;}
-function isAliveT(t){return t===player?(state==='play'||(mode==='gun'&&state==='dead')):t.alive;}
+function isAliveT(t){return t===player?(state==='play'||(isHunt()&&state==='dead')):t.alive;}
 function aimPoint(t,out){return t===player?out.copy(eye()):out.set(t.g.position.x,t.g.position.y+1.6*t.s*(t.cr||1),t.g.position.z);}
 function canSee(e,t){
   if(t===player&&state!=='play')return false;
